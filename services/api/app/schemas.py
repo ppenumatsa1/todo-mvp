@@ -11,6 +11,16 @@ class Input(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class UserOption(BaseModel):
+    id: UUID
+    name: str
+
+
+class UserContext(BaseModel):
+    is_admin: bool
+    users: list[UserOption]
+
+
 class ProjectCreate(Input):
     name: str
 

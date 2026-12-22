@@ -7,7 +7,8 @@ from fastapi import Depends, HTTPException, Query
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import PyJWKClient
 
-from .config import AuthConfig, auth_config
+from .config import AuthConfig, auth_config, user_labels
+from .schemas import UserOption
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -72,6 +73,22 @@ def current_principal(
             headers={"WWW-Authenticate": "Bearer"},
         )
     return validate_token(credentials.credentials, auth_config())
+
+
+def owner_options(principal: Principal) -> list[UserOption]:
+    if not principal.admin:
+        return []
+    try:
+        labels = user_labels(auth_config().users)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=503, detail="Admin user labels are not configured correctly"
+        ) from exc
+    return [
+        UserOption(id=UUID(owner), name=name)
+        for owner, name in sorted(labels.items(), key=lambda item: item[1].casefold())
+        if owner != principal.owner_id
+    ]
 
 
 def selected_owner(

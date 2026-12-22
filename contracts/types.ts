@@ -1,6 +1,16 @@
 export type Priority = "low" | "normal" | "high";
 export type TaskView = "all" | "inbox" | "today" | "upcoming" | "history";
 
+export interface UserOption {
+  id: string;
+  name: string;
+}
+
+export interface UserContext {
+  is_admin: boolean;
+  users: UserOption[];
+}
+
 export interface Project {
   id: string;
   owner_id: string;

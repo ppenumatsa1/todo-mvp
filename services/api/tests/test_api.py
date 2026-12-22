@@ -1,3 +1,4 @@
+import json
 import os
 import subprocess
 import sys
@@ -139,6 +140,56 @@ def test_auth_signature_claims_and_owner(client):
     admin = {"Authorization": f"Bearer {token(roles=['Admin'])}"}
     assert client.get(f"/tasks?owner_id={OTHER}", headers=admin).json() == []
     assert client.get(f"/tasks?owner_id={UNLISTED}", headers=admin).status_code == 403
+
+
+def test_user_context_hides_directory_from_standard_users(client, monkeypatch):
+    monkeypatch.setenv("ENTRA_USER_LABELS", "not valid JSON")
+    assert client.get("/me", headers={"Authorization": ""}).status_code == 401
+    assert client.get(f"/me?owner_id={OTHER}").json() == {
+        "is_admin": False,
+        "users": [],
+    }
+
+
+def test_admin_user_context_exposes_names_without_changing_caller(client, monkeypatch):
+    monkeypatch.setenv(
+        "ENTRA_USER_LABELS", json.dumps({OWNER: "Admin", OTHER: "Alice"})
+    )
+    admin = {"Authorization": f"Bearer {token(roles=['Admin'])}"}
+    response = client.get(f"/me?owner_id={OTHER}", headers=admin)
+    assert response.status_code == 200
+    assert response.json() == {
+        "is_admin": True,
+        "users": [{"id": OTHER, "name": "Alice"}],
+    }
+    assert client.get("/me").json() == {"is_admin": False, "users": []}
+
+
+@pytest.mark.parametrize(
+    "labels",
+    [
+        None,
+        "not valid JSON",
+        json.dumps({OWNER: "Admin"}),
+        json.dumps({OWNER: "Admin", OTHER: "Alice", UNLISTED: "Bob"}),
+        json.dumps({OWNER: "Admin", OTHER: ""}),
+        json.dumps({OWNER: "Admin", OTHER: "admin"}),
+    ],
+)
+def test_invalid_admin_labels_fail_explicitly_without_id_fallback(
+    client, monkeypatch, labels
+):
+    if labels is None:
+        monkeypatch.delenv("ENTRA_USER_LABELS", raising=False)
+    else:
+        monkeypatch.setenv("ENTRA_USER_LABELS", labels)
+    response = client.get(
+        "/me", headers={"Authorization": f"Bearer {token(roles=['Admin'])}"}
+    )
+    assert response.status_code == 503
+    assert response.json() == {
+        "detail": "Admin user labels are not configured correctly"
+    }
 
 
 def test_ownership_project_delete_and_completed_timestamps(client):

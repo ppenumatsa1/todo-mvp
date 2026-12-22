@@ -11,6 +11,20 @@ rejected. `DELETE` additionally requires `X-Confirm-Destructive: true` after
 the user confirms the action. If a response is lost, retry the same request ID
 or inspect authoritative state; do not generate a new ID for a blind retry.
 
+## User context
+
+`GET /me` returns `{is_admin, users: [{id, name}]}` for the authenticated caller.
+Standard users receive `is_admin: false` and an empty `users` array. Admins
+receive the configured names of other allowlisted users. This endpoint never
+changes identity based on an `owner_id` parameter.
+
+Web and mobile default to the caller's own workspace. Only Admins see a
+named-user filter; IDs remain internal selection values, not editable fields
+or displayed owner labels. The API still authorizes every selected owner.
+The directory is private deployment configuration, not a public client bundle
+or a new directory permission. Invalid Admin directory configuration returns
+503 rather than falling back to raw IDs.
+
 ## Projects
 
 - `GET /projects?owner_id=...&include_archived=true` returns a JSON array.

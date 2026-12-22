@@ -14,11 +14,18 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
-from .auth import Principal, current_principal, selected_owner
+from .auth import Principal, current_principal, owner_options, selected_owner
 from .config import cors_origins
 from .db import get_session
 from .models import MutationReceipt, Project, Task, now
-from .schemas import Priority, ProjectCreate, ProjectPatch, TaskCreate, TaskPatch
+from .schemas import (
+    Priority,
+    ProjectCreate,
+    ProjectPatch,
+    TaskCreate,
+    TaskPatch,
+    UserContext,
+)
 
 app = FastAPI(title="Task API")
 app.add_middleware(
@@ -147,6 +154,11 @@ def set_task_values(task: Task, changes: dict, session: Session, owner: str):
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+@app.get("/me")
+def user_context(principal: Principal = Depends(current_principal)) -> UserContext:
+    return UserContext(is_admin=principal.admin, users=owner_options(principal))
 
 
 @app.get("/projects")
