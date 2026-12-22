@@ -6,6 +6,15 @@
     "node": ">=22.13.0"
   },
   "main": "node_modules/expo/AppEntry.js",
+  "expo": {
+    "autolinking": {
+      "searchPaths": [
+        "./node_modules",
+        "./node_modules/expo/node_modules",
+        "./node_modules/expo-auth-session/node_modules"
+      ]
+    }
+  },
   "scripts": {
     "start": "expo start --dev-client",
     "android": "expo run:android",

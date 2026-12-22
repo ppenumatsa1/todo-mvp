@@ -11,6 +11,36 @@ import { Readable } from "node:stream";
 const requireFromApp = createRequire(path.resolve("package.json"));
 const fixture = path.resolve("tests", "fixtures", "pixel.png");
 
+test("Android autolinking includes nested Expo startup and authentication modules", () => {
+  const cli = requireFromApp.resolve(
+    "expo-modules-autolinking/bin/expo-modules-autolinking.js",
+  );
+  const result = JSON.parse(
+    execFileSync(
+      process.execPath,
+      [cli, "resolve", "--platform", "android", "--json"],
+      { encoding: "utf8" },
+    ),
+  ) as {
+    modules: { packageName: string; projects: { modules: string[] }[] }[];
+  };
+  for (const name of [
+    "expo-asset",
+    "expo-constants",
+    "expo-file-system",
+    "expo-application",
+    "expo-crypto",
+    "expo-linking",
+    "expo-web-browser",
+  ]) {
+    const module = result.modules.find((entry) => entry.packageName === name);
+    assert.ok(
+      module?.projects.some((project) => project.modules.length > 0),
+      `${name} must have a native module in the release build`,
+    );
+  }
+});
+
 test("compatibility script lists exactly the installed files it adapts", () => {
   const output = execFileSync(
     process.execPath,
