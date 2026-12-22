@@ -12,6 +12,7 @@
 | 2026-12-22 | Mobile pins scoped npm overrides for vulnerable transitive packages and adapts six installed Metro, `simple-plist` and Expo CLI files with a fail-closed postinstall script. | No fixed versions exist inside the original dependency ranges. The script requires exact package versions and expected source text, is tested, and CI scans the adapted files. Reevaluate it on every Expo or Metro upgrade. |
 | 2026-12-22 | Device acceptance uses a release APK for `arm64-v8a` only, signed with a project-local POC key kept outside Git, with public client settings compiled in. | The owner supplies the device and no Metro is needed. It is not a store or production trust identity, and iOS is not built. |
 | 2026-12-22 | GitHub Actions jobs run on pinned `ubuntu-24.04` instead of `ubuntu-latest`. | `ubuntu-latest` moved to 26.04, where the pinned Python 3.12.10 is not available. Revisit the runner and Python pins together. |
+| 2026-12-22 | Semgrep 1.99.0 runs from the official container image pinned by digest, not from a `pip` install. | The pip package imports `pkg_resources`, which current setuptools releases no longer ship, so hosted jobs failed. The image bundles its own runtime. Update the digest deliberately when upgrading Semgrep. |
 
 ## Applicability and deferred controls
 POC profile applies. Prototype-only controls and Phase Two features are
