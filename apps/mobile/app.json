@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Todo MVP",
+    "name": "TaskHarbor",
     "slug": "todo-mvp",
     "version": "1.0.0",
     "scheme": "todomvp",
@@ -10,7 +10,7 @@
     ],
     "android": {
       "package": "com.todomvp.mobile",
-      "versionCode": 2,
+      "versionCode": 4,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
