@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { toInstant, toLocalInput } from "./dates";
+import { toInstant, toLocalInput, type OverlapChoice } from "./dates";
 import type { Priority, Project, Task, TaskInput } from "./types";
 
 export function TaskForm({
@@ -26,9 +26,11 @@ export function TaskForm({
   );
   const [dueDate, setDueDate] = useState(task?.due_date ?? "");
   const [dueAt, setDueAt] = useState(toLocalInput(task?.due_at ?? null));
+  const [dueOverlap, setDueOverlap] = useState<OverlapChoice>("");
   const [reminder, setReminder] = useState(
     toLocalInput(task?.reminder_at ?? null),
   );
+  const [reminderOverlap, setReminderOverlap] = useState<OverlapChoice>("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -53,14 +55,16 @@ export function TaskForm({
         // Keep the original instant if unchanged, including ambiguous DST fall-back times.
         due_at:
           dueType === "instant"
-            ? task?.due_at && dueAt === toLocalInput(task.due_at)
+            ? task?.due_at && dueAt === toLocalInput(task.due_at) && !dueOverlap
               ? task.due_at
-              : toInstant(dueAt)
+              : toInstant(dueAt, dueOverlap)
             : null,
         reminder_at:
-          task?.reminder_at && reminder === toLocalInput(task.reminder_at)
+          task?.reminder_at &&
+          reminder === toLocalInput(task.reminder_at) &&
+          !reminderOverlap
             ? task.reminder_at
-            : toInstant(reminder),
+            : toInstant(reminder, reminderOverlap),
       });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not save task.");
@@ -153,16 +157,32 @@ export function TaskForm({
           </label>
         )}
         {dueType === "instant" && (
-          <label>
-            Due date and time
-            <input
-              type="datetime-local"
-              step="0.001"
-              required
-              value={dueAt}
-              onChange={(e) => setDueAt(e.target.value)}
-            />
-          </label>
+          <>
+            <label>
+              Due date and time
+              <input
+                type="datetime-local"
+                step="0.001"
+                required
+                value={dueAt}
+                onChange={(e) => {
+                  setDueAt(e.target.value);
+                  setDueOverlap("");
+                }}
+              />
+            </label>
+            <label>
+              Due time occurrence (only if repeated)
+              <select
+                value={dueOverlap}
+                onChange={(e) => setDueOverlap(e.target.value as OverlapChoice)}
+              >
+                <option value="">Not specified</option>
+                <option value="earlier">First occurrence</option>
+                <option value="later">Second occurrence</option>
+              </select>
+            </label>
+          </>
         )}
         <label>
           Reminder
@@ -170,8 +190,24 @@ export function TaskForm({
             type="datetime-local"
             step="0.001"
             value={reminder}
-            onChange={(e) => setReminder(e.target.value)}
+            onChange={(e) => {
+              setReminder(e.target.value);
+              setReminderOverlap("");
+            }}
           />
+        </label>
+        <label>
+          Reminder time occurrence (only if repeated)
+          <select
+            value={reminderOverlap}
+            onChange={(e) =>
+              setReminderOverlap(e.target.value as OverlapChoice)
+            }
+          >
+            <option value="">Not specified</option>
+            <option value="earlier">First occurrence</option>
+            <option value="later">Second occurrence</option>
+          </select>
         </label>
         <label>
           Labels <span className="hint">(comma separated)</span>
@@ -184,7 +220,9 @@ export function TaskForm({
       </div>
       <p className="hint">
         Times entered here use your device’s local time zone. Date-only
-        deadlines never shift time zones.
+        deadlines never shift time zones. If a clock time occurs twice, choose
+        its first or second occurrence. Times skipped by a clock change are
+        rejected.
       </p>
       {error && (
         <p role="alert" className="error">

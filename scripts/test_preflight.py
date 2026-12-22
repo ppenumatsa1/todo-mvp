@@ -25,6 +25,17 @@ class FoundationCostDefaultsTests(unittest.TestCase):
         ):
             self.assertRegex(module, re.compile(expression))
 
+    def test_mcp_certificate_avoids_nonsecure_nested_module_parameter(self):
+        source = (Path(__file__).resolve().parents[1] / "infra" / "main.bicep").read_text(encoding="utf-8")
+        self.assertRegex(source, r"@secure\(\)\s*param mcpCertificatePem string")
+        self.assertEqual(source.count("mcpCertificatePem"), 2)
+        self.assertRegex(source, r"resource mcp 'Microsoft\.App/containerApps@[^']+'")
+        self.assertRegex(source, r"name:\s*'mcp-certificate'\s+value:\s*mcpCertificatePem")
+        self.assertIn("mountPath: '/mnt/credentials'", source)
+        self.assertIn("path: 'client.pem'", source)
+        for forbidden in ("keyVaultName", "mcpCertificateSecretName", "keyVaultUrl", "module vault "):
+            self.assertNotIn(forbidden, source)
+
 
 class PreflightTests(unittest.TestCase):
     def test_sku_shapes(self):

@@ -1,8 +1,8 @@
 FROM python:3.12-slim
 WORKDIR /app
-COPY requirements.lock .
+COPY requirements-pinned.txt .
 ARG PIP_INDEX_URL
-RUN pip install --no-cache-dir -r requirements.lock
+RUN pip install --no-cache-dir -r requirements-pinned.txt
 COPY app ./app
 ENV PGSSLROOTCERT=/etc/ssl/certs/ca-certificates.crt
 USER 10001

@@ -1,7 +1,9 @@
 # POC infrastructure contract
 
 `main.bicep` is a resource-group-scope, staged foundation. No subscription,
-tenant, principal or operator IP is baked in. It pins Azure Verified Modules.
+tenant, principal or operator IP is baked in. It pins Azure Verified Modules;
+the MCP app is a direct resource because the pinned Container Apps AVM exposes
+its secrets array as a non-secure nested-deployment parameter.
 No deployment, app registration, database bootstrap, image push, secret creation,
 role grant, or other Azure/Graph write is performed by this repository's preflight.
 
@@ -9,9 +11,9 @@ role grant, or other Azure/Graph write is performed by this repository's preflig
 
 Supply `location`, `registryName`, `postgresName`, `postgresAvailabilityZone`,
 `postgresAdminObjectId`, `postgresAdminPrincipalName`, `postgresAdminPrincipalType`,
-`workspaceName`, `appInsightsName`, `keyVaultName`, `environmentName`, `entraTenantId`,
+`workspaceName`, `appInsightsName`, `environmentName`, `entraTenantId`,
 `entraAudience`, `entraAllowedClientIds`, `entraAllowedUserIds`, `postgresCaPath`,
-and `mcpCertificateSecretName`. All names must meet Azure naming rules and global
+and secure `mcpCertificatePem`. All names must meet Azure naming rules and global
 names must be available. The admin must be the separate, authorized Entra
 bootstrap/migration authority, not an app identity. Both allowlists are comma
 separated; see the API README for authorization requirements.
@@ -46,10 +48,7 @@ The AVM explicitly manages PostgreSQL Advanced Threat Protection in the
 `Disabled` state to avoid that optional paid feature; this is a security
 tradeoff, not a subscription-wide Defender configuration. No region, SKU, or zone
 fallback is implied. Registry is Basic with public access and admin account
-disabled. The dedicated Standard Key Vault uses RBAC, public network access,
-`defaultAction=Allow`, and `bypass=None`; it has no network isolation and relies
-on RBAC for data access. No secrets or Key Vault role assignments are created
-by the template. Apps use separate user-assigned identities, registry-scoped AcrPull,
+disabled. Apps use separate user-assigned identities, registry-scoped AcrPull,
 0.25 vCPU/0.5 GiB, a Consumption-only workload profile, and scale 0–1.
 Public HTTPS ingress is enabled for all three. Log Analytics retention is 30
 days; configurable `dailyQuotaGb` defaults to `0.05`. Confirm this value is
@@ -68,17 +67,23 @@ cost is guaranteed.
    admin permissions, name availability, and all Entra consent separately.
    The SKU listing alone does **not** establish deployable capacity.
 2. Deploy incrementally with `deployApps=false` after explicit approval.
-   `mcpCertificateSecretName` must still be supplied; the secret need not exist
-   until the app stage. Bootstrap and app image parameters must be supplied
-   even in the first stage.
-3. Use the Key Vault outputs and a separately authorized operator to provision
-   the named Key Vault secret holding the MCP certificate and PEM private key.
-   Grant the **MCP** identity `get` access to just that secret. Use Key Vault
-   RBAC scoped to that secret where supported; ensure its network policy allows
-   the Container Apps reference. The MCP app receives this secret as
-   `/mnt/credentials/client.pem`. Provision the certificate and matching Entra
-   app credential outside this template. Never store its private key in Bicep,
-   environment values, outputs, CLI arguments, or source control.
+   Secure `mcpCertificatePem` is still a required input, even in this stage;
+   the app and secret are only created when `deployApps=true`. Bootstrap and
+   app image parameters must be supplied even in the first stage.
+3. A separately authorized operator provisions the matching Entra certificate
+   credential and supplies the PEM certificate and private key securely as
+   `mcpCertificatePem`. ARM treats it as `secureString`; it is passed directly
+   to the ACA secret `mcp-certificate`, mounted only in MCP at
+   `/mnt/credentials/client.pem`, and is not placed in outputs or environment
+   variables. Never put it in source control, ordinary parameter files, shell
+   arguments, console output, or logs. Use an approved secure deployment-input
+   mechanism and restrict access to the deployment and secret.
+   ACA encrypts its secret store at rest, but this POC lacks a separate
+   Key Vault data-plane boundary: principals allowed to list app secrets and
+   code running in the app can access the PEM. Plan controlled rotation and
+   revision/restart as appropriate; no automatic certificate rotation is
+   configured. Removing the vault from an incremental template does not delete
+   an already-created vault; the operator owns cleanup.
 4. With the **separate** DB admin/migration authority and verified TLS, create
    the **API** managed identity's PostgreSQL principal, run the API's migration
    once, then grant CONNECT, schema USAGE, and SELECT/INSERT/UPDATE/DELETE on
@@ -88,17 +93,16 @@ cost is guaranteed.
    See `services/api/README.md`. The admin must have connectivity from the
    approved operator IP. Runtime and migration credentials are never shared.
 5. Push images and configure all non-secret app settings, then redeploy
-   incrementally with `deployApps=true`. Role propagation and certificate
-   access must already work. The deployment does not itself verify app startup,
+   incrementally with `deployApps=true`. Registry role propagation and the
+   matching certificate registration must already work. The deployment does not itself verify app startup,
    token validation, the CA file, database grants, or end-to-end traffic.
 
 Outputs include `appFqdns` (empty until apps are enabled), registry login
 server, PostgreSQL FQDN/database, API identity client/principal ID and name,
-MCP identity principal/resource ID, Key Vault URI/resource ID, versionless
-certificate secret URI, and Application Insights connection string.
+MCP identity principal/resource ID, and Application Insights connection string.
 The app list order is unchanged. Deployment permissions include narrowly
 scoped resource creation and ACR role-assignment authority; bootstrap,
-Key Vault access grants, Entra registration/consent, and image publishing are
+Entra registration/consent, and image publishing are
 separate operator responsibilities. This is not a tested production topology.
 
 ## Validate

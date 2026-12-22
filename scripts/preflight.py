@@ -17,7 +17,6 @@ WINDOWS_AZ_PYTHON = r"C:\Program Files\Microsoft SDKs\Azure\CLI2\python.exe"
 PROVIDERS = (
     "Microsoft.App", "Microsoft.ContainerRegistry", "Microsoft.DBforPostgreSQL",
     "Microsoft.ManagedIdentity", "Microsoft.OperationalInsights", "Microsoft.Insights",
-    "Microsoft.KeyVault",
 )
 
 
@@ -404,7 +403,7 @@ def main(argv=None):
         "Review peak incremental cores and all other limits; a fitting value does not establish allocation.",
         env_error, measures)
     add("permissions_rbac", "unknown",
-        "Read access does not prove deployment, role-assignment, Key Vault or bootstrap permissions.",
+        "Read access does not prove deployment, role-assignment, Container Apps secret or bootstrap permissions.",
         "Have an authorized operator review effective RBAC and least-privilege scope separately.")
     add("policy", "unknown",
         "Applicable assignments, inherited policy, exemptions and deployment compliance were not evaluated.",

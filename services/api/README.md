@@ -1,8 +1,8 @@
 # API
 
-Use Python 3.12: run `pip install -r requirements.lock` then `uvicorn app.main:app`
-from this directory. The `.txt` files declare constraints; the universal `.lock`
-files pin resolved dependencies for Python 3.12 on Windows and Linux.
+Use Python 3.12: run `pip install -r requirements-pinned.txt` then `uvicorn app.main:app`
+from this directory. The `requirements.in` and `requirements-dev.in` files declare constraints; the
+universal pinned files resolve dependencies for Python 3.12 on Windows and Linux.
 `GET /health` is unauthenticated and is a process liveness check only.
 
 Configure `ENTRA_TENANT_ID` (tenant UUID), `ENTRA_AUDIENCE` (v2 API access-token audience,
@@ -63,7 +63,7 @@ fingerprints and complete successful response bodies, including task description
 restrict database access and backups accordingly. A client-supplied confirmation is an explicit
 decision assertion, not independent proof that a human actually confirmed.
 
-Install test and quality dependencies with `pip install -r requirements-dev.lock`.
+Install test and quality dependencies with `pip install -r requirements-dev-pinned.txt`.
 From this directory run `python -m ruff format --check app tests`,
 `python -m ruff check app tests`, `python -m mypy app`, and `python -m pytest`.
 Tests use isolated SQLite and a deterministic in-memory JWT signing key; these are

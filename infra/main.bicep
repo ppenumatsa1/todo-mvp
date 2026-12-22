@@ -26,8 +26,6 @@ param workspaceName string
 @description('Log Analytics daily ingestion cap in GB; verify the accepted minimum and expected costs before deployment.')
 param dailyQuotaGb string = '0.05'
 param appInsightsName string
-@description('Globally unique name of the dedicated RBAC-enabled Standard Key Vault.')
-param keyVaultName string
 param environmentName string
 @description('Three distinct app names, in web, API, MCP order.')
 @minLength(3)
@@ -47,8 +45,9 @@ param appPorts array
 param appEnvironment array = [[], [], []]
 @description('Deploy apps only after images, identity permissions, database bootstrap, and certificate are ready.')
 param deployApps bool = false
-@description('Name of the separately provisioned Key Vault secret containing the MCP PEM private key and certificate.')
-param mcpCertificateSecretName string
+@description('MCP client certificate and private key in PEM format. Supply securely; never use appEnvironment or outputs.')
+@secure()
+param mcpCertificatePem string
 param entraTenantId string
 param entraAudience string
 @description('API allowed client IDs in the format expected by the backend.')
@@ -111,23 +110,6 @@ module insights 'br/public:avm/res/insights/component:0.8.0' = {
     workspaceResourceId: workspace.outputs.resourceId
     disableIpMasking: false
     retentionInDays: 30
-    tags: tags
-    enableTelemetry: false
-  }
-}
-
-module vault 'br/public:avm/res/key-vault/vault:0.15.0' = {
-  name: 'vault-${uniqueString(deployment().name)}'
-  params: {
-    name: keyVaultName
-    location: location
-    sku: 'standard'
-    enableRbacAuthorization: true
-    enableVaultForDeployment: false
-    enableVaultForTemplateDeployment: false
-    enableVaultForDiskEncryption: false
-    publicNetworkAccess: 'Enabled'
-    networkAcls: { bypass: 'None', defaultAction: 'Allow' }
     tags: tags
     enableTelemetry: false
   }
@@ -212,7 +194,7 @@ resource operatorFirewall 'Microsoft.DBforPostgreSQL/flexibleServers/firewallRul
   dependsOn: [postgres]
 }
 
-module apps 'br/public:avm/res/app/container-app:0.23.1' = [for (name, i) in appNames: if (deployApps) {
+module apps 'br/public:avm/res/app/container-app:0.23.1' = [for (name, i) in take(appNames, 2): if (deployApps) {
   name: 'app-${i}-${uniqueString(deployment().name)}'
   params: {
     name: name
@@ -229,21 +211,10 @@ module apps 'br/public:avm/res/app/container-app:0.23.1' = [for (name, i) in app
       server: registry.outputs.loginServer
       identity: identities[i].outputs.resourceId
     }]
-    secrets: i == 2 ? [{
-      name: 'mcp-certificate'
-      keyVaultUrl: '${vault.outputs.uri}secrets/${mcpCertificateSecretName}'
-      identity: identities[i].outputs.resourceId
-    }] : []
-    volumes: i == 2 ? [{
-      name: 'mcp-certificate'
-      storageType: 'Secret'
-      secrets: [{ secretRef: 'mcp-certificate', path: 'client.pem' }]
-    }] : []
     containers: [{
       name: name
       image: appImages[i]
       resources: { cpu: json('0.25'), memory: '0.5Gi' }
-      volumeMounts: i == 2 ? [{ volumeName: 'mcp-certificate', mountPath: '/mnt/credentials' }] : []
       env: concat(appEnvironment[i], [
         { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: insights.outputs.connectionString }
       ], i == 1 ? [
@@ -257,8 +228,6 @@ module apps 'br/public:avm/res/app/container-app:0.23.1' = [for (name, i) in app
         { name: 'PGDATABASE', value: databaseName }
         { name: 'PGUSER', value: identities[i].outputs.name }
         { name: 'PGSSLROOTCERT', value: postgresCaPath }
-      ] : [], i == 2 ? [
-        { name: 'ENTRA_CLIENT_CERTIFICATE_PATH', value: '/mnt/credentials/client.pem' }
       ] : [])
     }]
     scaleSettings: { minReplicas: 0, maxReplicas: 1 }
@@ -267,7 +236,62 @@ module apps 'br/public:avm/res/app/container-app:0.23.1' = [for (name, i) in app
   }
 }]
 
-output appFqdns array = [for i in range(0, deployApps ? 3 : 0): apps[i]!.outputs.fqdn]
+// The pinned AVM's `secrets` array is not a secure module parameter.
+// Use a direct resource for MCP to avoid exposing the PEM in nested deployment history.
+resource mcp 'Microsoft.App/containerApps@2026-01-01' = if (deployApps) {
+  name: appNames[2]
+  location: location
+  tags: tags
+  identity: {
+    type: 'UserAssigned'
+    userAssignedIdentities: { '${resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', '${appNames[2]}-mi')}': {} }
+  }
+  properties: {
+    environmentId: environment.outputs.resourceId
+    workloadProfileName: 'Consumption'
+    configuration: {
+      activeRevisionsMode: 'Single'
+      ingress: {
+        external: true
+        allowInsecure: false
+        targetPort: appPorts[2]
+        transport: 'auto'
+      }
+      registries: [{
+        server: registry.outputs.loginServer
+        identity: identities[2].outputs.resourceId
+      }]
+      secrets: [{
+        name: 'mcp-certificate'
+        value: mcpCertificatePem
+      }]
+    }
+    template: {
+      containers: [{
+        name: appNames[2]
+        image: appImages[2]
+        resources: { cpu: json('0.25'), memory: '0.5Gi' }
+        volumeMounts: [{ volumeName: 'mcp-certificate', mountPath: '/mnt/credentials' }]
+        env: concat(appEnvironment[2], [
+          { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: insights.outputs.connectionString }
+          { name: 'ENTRA_CLIENT_CERTIFICATE_PATH', value: '/mnt/credentials/client.pem' }
+        ])
+      }]
+      volumes: [{
+        name: 'mcp-certificate'
+        storageType: 'Secret'
+        secrets: [{ secretRef: 'mcp-certificate', path: 'client.pem' }]
+      }]
+      scale: { minReplicas: 0, maxReplicas: 1 }
+    }
+  }
+}
+
+output appFqdns array = deployApps ? [
+  apps[0]!.outputs.fqdn
+  apps[1]!.outputs.fqdn
+  mcp!.properties.configuration.ingress.fqdn
+] : []
 output registryLoginServer string = registry.outputs.loginServer
 output postgresFqdn string = postgres.outputs.?fqdn ?? ''
 output postgresDatabase string = databaseName
@@ -277,7 +301,4 @@ output runtimeIdentityPrincipalId string = identities[1].outputs.principalId
 output runtimeIdentityName string = identities[1].outputs.name
 output mcpIdentityPrincipalId string = identities[2].outputs.principalId
 output mcpIdentityResourceId string = identities[2].outputs.resourceId
-output keyVaultUri string = vault.outputs.uri
-output keyVaultResourceId string = vault.outputs.resourceId
-output mcpCertificateSecretUri string = '${vault.outputs.uri}secrets/${mcpCertificateSecretName}'
 output appInsightsConnectionString string = insights.outputs.connectionString

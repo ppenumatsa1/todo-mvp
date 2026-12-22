@@ -21,7 +21,7 @@ Docker (build context `apps/web`): `docker build -t todo-web .`. At startup the 
 
 ## Behavior and limitations
 
-The view timezone defaults to the device IANA zone and can be changed in Filters. Date-only values stay date-only. Date-and-time fields use the device's local timezone and become RFC 3339 instants; displayed instants use the selected view timezone. Nonexistent DST local times are rejected; an ambiguous fall-back time is resolved by the browser's local timezone rules. Select an appropriate device timezone when entering an instant.
+The view timezone defaults to the device IANA zone and can be changed in Filters. Date-only values stay date-only. Date-and-time fields use the device's local timezone and become RFC 3339 instants; displayed instants use the selected view timezone. Nonexistent local times are rejected; a repeated fall-back time requires an explicit first or second occurrence. Unchanged existing instants are preserved. Select an appropriate device timezone when entering an instant.
 
 Foreground reminders are in-app notifications, checked immediately, every 15 seconds while visible, on focus/resume, and after successful mutations. They are deduplicated by owner, task ID and reminder instant for the current page session. They are not operating-system notifications and cannot fire while the page is closed or backgrounded. History is supplied by the API, including incomplete tasks in archived projects. Search and filters are server-side.
 

@@ -5,7 +5,9 @@
 - Environment: synthetic data; deployed configuration and private evidence kept outside Git.
 - Operator: authorized project owner; builder and verifier independence not claimed.
 - Start: 2026-12-22 10:05:27 -06:00. Initial native trust wait: approximately
-  10:06-10:22 -06:00. Active, coordination, end and elapsed totals remain unverified.
+  10:06-10:22 -06:00. Through 11:30 CST the elapsed wall time was approximately
+  85 minutes, including implementation, verification and coordination.
+  Active and coordination time were not separately measured; end time is pending.
 
 ## Requirement and case matrix
 | Case | Expected result | Result | Observation / evidence |
@@ -29,6 +31,20 @@ Critical/High, unknown severity, or missing required evidence block dependent
 operations. Manual cases must retain safe actor, input, expected/observed
 effects and evidence without tokens, private mappings, screenshots or task data.
 There is no AI/model evaluation in this application.
+
+Local checks of preliminary source commit `42b1328f712930bce5bb222afb361a1b1bc0c82e`
+included nine API tests with disposable PostgreSQL 17, 17 web tests and a web
+build, eight mobile tests, 13 synthetic preflight tests, Bicep lint/build, and
+a staged Gitleaks scan with no findings. A native debug APK was built locally;
+its deployed configuration, device execution and source-to-artifact mapping
+are not verified.
+
+The initial OSV dependency scan found vulnerable dependencies; the initial
+Semgrep scan produced an unclassified finding. These results do not pass the
+security baseline. Remediation and a full scan of the final candidate remain
+required. CodeQL default setup has no configured languages because GitHub
+rejected language selection while the default branch has no source. Candidate
+CodeQL coverage remains unverified.
 
 ## Summary and gaps
 All live acceptance remains unverified. Coordinator owns real deployment,

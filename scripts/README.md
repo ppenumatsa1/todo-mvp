@@ -57,9 +57,7 @@ CLI error, invalid JSON, and executable failures without exposing stderr.
 The script calls only Azure CLI `account show`, `group show` (if supplied),
 `provider show`, `az rest --method get` for ARM subscription and Graph `/me`,
 PostgreSQL `flexible-server list-skus`, regional `containerapp list-usages`, and
-`containerapp env list-usages` (if supplied). These are read operations.
-Microsoft.KeyVault provider
-registration is included because MCP uses a dedicated Key Vault secret. The
+`containerapp env list-usages` (if supplied). These are read operations. The
 script disables dynamic extension installation and CLI telemetry for the
 subprocesses. On Windows it prefers the
 bundled Azure CLI Python executable at

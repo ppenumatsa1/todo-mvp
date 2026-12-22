@@ -56,6 +56,10 @@ The API and MCP audiences differ. User roles, delegated scopes and permitted
 calling client IDs are enforced server-side. The API's managed identity has
 least-privilege data access; setup/migrations use a separate authority.
 OAuth secrets/certificates are securely configured, never in public clients.
+For this POC, the MCP certificate is supplied as a secure deployment parameter
+and mounted from a Container Apps secret, encrypted at rest. This avoids a
+Key Vault endpoint that tenant policy makes unreachable; the certificate
+remains sensitive and must not enter source control, logs or deployment output.
 
 ## Verification design
 Functional and domain tests, native/web builds, auth/denial and MCP tests,
