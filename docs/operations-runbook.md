@@ -39,16 +39,18 @@ Before installing, compare the file's SHA-256 with the value in the
 handoff (`Get-FileHash -Algorithm SHA256 <apk>` on Windows, `sha256sum <apk>`
 elsewhere). Do not install a file whose hash differs.
 
-1. With USB debugging enabled and the device authorized, run
-   `adb install -r todo-mvp-release.apk`.
-   - `INSTALL_FAILED_UPDATE_INCOMPATIBLE`: an app with the same package signed
-     by another key is installed. Run `adb uninstall com.todomvp.mobile` and
-     retry; tokens live only in memory, so nothing is lost.
-   - `INSTALL_FAILED_NO_MATCHING_ABIS`: the device is not 64-bit ARM.
-2. Without `adb`, copy the APK to the device, open it from the Files app, allow
-   "Install unknown apps" for that app when Android prompts, and confirm. If
-   Play Protect reports an unrecognized developer, choose "Install anyway" only
-   after the hash matched. Remove the unknown-apps permission afterwards.
+1. Use only a replacement explicitly marked ready in the coordinator's
+   handoff. A successful build or ARM-translated emulator run does not satisfy
+   the separately requested native ARM64 system-image verification. The
+   [acceptance record](../verification/acceptance-results.md) distinguishes
+   these execution contexts and identifies the exact signed APK.
+2. Transfer that exact APK through the approved Google Drive/Files route and
+   use the phone's already-approved installer. The versionCode 2 repair uses
+   the original signing certificate, so Android should offer **Update** for
+   the existing package. Do not enable Developer Options/USB debugging, change
+   corporate compliance settings, disable Play Protect, or bypass security
+   warnings. If policy blocks installation, use the organization's approved
+   distribution route rather than weakening the device.
 3. Open **Todo MVP** and sign in with an approved acceptance actor. The app
    opens the system browser for the Microsoft Entra authorization-code flow
    with PKCE and returns through `todomvp://auth`. A browser that never returns
@@ -57,9 +59,41 @@ elsewhere). Do not install a file whose hash differs.
    Never paste tokens into notes or tickets.
 4. For each manual case record the date, time zone, Android version, device
    class (not serial number), APK hash, actor role, case and observed result.
-   Keep private identifiers, tokens, task data and screenshots out of Git.
-5. Remove the app afterwards with `adb uninstall com.todomvp.mobile` or
-   Android Settings.
+   Keep credentials, private identifiers and personal data out of evidence.
+   Link privacy-reviewed synthetic screenshots/recordings from approved
+   external storage rather than committing the media.
+5. Remove the app afterwards through Android Settings when acceptance is
+   finished and removal is desired.
+
+For an authorized disposable emulator only, use
+`adb -s <emulator-serial> install -r <exact-signed-apk>` and collect cold-launch
+logcat, foreground process/UI observations, and the installed APK hash.
+`INSTALL_FAILED_NO_MATCHING_ABIS` means the image cannot execute the ARM64
+artifact. A different signing certificate causes
+`INSTALL_FAILED_UPDATE_INCOMPATIBLE`; reconcile the artifact/signing source,
+and do not uninstall the owner's phone app as a diagnostic shortcut.
+
+## MCP Inspector and delegated acceptance
+
+Reuse the deployed `/mcp` URL and approved static Inspector registration.
+The [MCP setup](../services/mcp/README.md#inspector-0172) pins all 0.17.2
+components, sets the exact loopback origin, retains proxy authentication and
+uses Direct OAuth with the normal `/oauth/callback` SPA redirect.
+
+After deployment, the exact HTTPS `/mcp` resource must also be an identifier
+URI on the existing MCP resource app, alongside its original `api://` URI.
+The observed `AADSTS9010010` was resolved by this same-app alias only; scopes,
+audience, roles, grants and security policy were unchanged. Do not add a
+facade, omit resource metadata, disable proxy auth, export browser tokens, or
+substitute an app-only call for delegated/OBO acceptance.
+
+Keep actor profiles isolated. Start with a read-only own-project call, then
+use existing synthetic fixtures and stable request IDs for mutations. If a
+tool reports an error after a possible write, reconcile the actual task
+before retrying; retain the same request ID on an uncertain retry. A new
+request ID can duplicate a write. The same-ID cross-client sequence is
+Inspector create, native edit, Web complete, then Inspector read. Anonymous
+native-launch footage is not evidence that this authenticated sequence passed.
 
 ## Rollback and recovery
 The owner authorizes rollback to a known prior image/revision. Verify the

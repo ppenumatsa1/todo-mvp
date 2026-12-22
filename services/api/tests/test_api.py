@@ -340,6 +340,52 @@ def test_mutation_confirmation_idempotency_and_conflict(client):
     assert client.get(f"/tasks/{task_id}").status_code == 404
 
 
+TASK_KEYS = {
+    "id",
+    "owner_id",
+    "project_id",
+    "title",
+    "description",
+    "due_date",
+    "due_at",
+    "priority",
+    "labels",
+    "reminder_at",
+    "completed",
+    "completed_at",
+    "created_at",
+    "updated_at",
+}
+OMITTED_OPTIONAL = [
+    "project_id",
+    "description",
+    "due_date",
+    "due_at",
+    "reminder_at",
+    "completed_at",
+]
+
+
+def test_created_task_is_complete_and_replays_identically(client):
+    headers = {"X-Request-ID": str(uuid4())}
+    first = client.post("/tasks", json={"title": "minimal"}, headers=headers)
+    retry = client.post("/tasks", json={"title": "minimal"}, headers=headers)
+    assert first.status_code == retry.status_code == 201
+    assert retry.content == first.content
+    body = first.json()
+    assert set(body) == TASK_KEYS
+    assert {key: body[key] for key in OMITTED_OPTIONAL} == dict.fromkeys(
+        OMITTED_OPTIONAL
+    )
+    assert (body["priority"], body["labels"], body["completed"]) == (
+        "normal",
+        [],
+        False,
+    )
+    assert [t["id"] for t in client.get("/tasks").json()] == [body["id"]]
+    assert client.get(f"/tasks/{body['id']}").json() == body
+
+
 def test_blank_names_rejected_on_create_and_patch(client):
     assert client.post("/projects", json={"name": "  "}).status_code == 422
     assert client.post("/tasks", json={"title": ""}).status_code == 422

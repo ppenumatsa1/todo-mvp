@@ -15,10 +15,20 @@ the API, give this service database credentials, or use app-only permissions.
    to UID 10001. Give this app delegated
    `api://<API_CLIENT_ID>/access_as_user` and grant consent. Authorize the MCP
    client on the Task API; assign users the required Task API User/Admin roles.
+   After deployment, add the exact `MCP_PUBLIC_URL` as a **second Application ID
+   URI on this same app**, retaining `api://<MCP_CLIENT_ID>`. It must end in
+   `/mcp` without a trailing slash and equal the protected-resource metadata
+   `resource`. Inspector sends that HTTPS resource alongside the `api://`
+   delegated scope; Entra must resolve both to the same app. Otherwise code
+   redemption fails with `AADSTS9010010`. Keep v2 tokens, the existing scopes,
+   audience, roles, grants and redirects unchanged. The target tenant accepted
+   this alias under its existing v2-app policy. If tenant policy rejects it,
+   report the error rather than weakening policy or creating an OAuth facade.
+   Reconcile the alias if the deployed hostname changes.
 2. Register Inspector as a public client with authorization code + PKCE, and
    permission to the MCP delegated scope. Assign users to the MCP app if
    assignment is required. Grant consent. Do not configure dynamic registration.
-   Pin `@modelcontextprotocol/inspector@0.17.2`; open its web UI at
+   Pin Inspector and its component packages as shown below; open its web UI at
    `http://127.0.0.1:6274` and register exactly
    `http://127.0.0.1:6274/oauth/callback` as a **Single-page application**
    redirect, not mobile/desktop. Inspector's web bundle redeems the code with
@@ -26,18 +36,75 @@ the API, give this service database credentials, or use app-only permissions.
    the pre-registered Inspector client ID and MCP scope in Inspector OAuth
    settings. `localhost` is a different origin and redirect.
 
-The callback and static-client path were checked in the bundled 0.17.2 source.
-Locally starting 0.17.2 with `HOST=127.0.0.1` exposed the web UI on 6274 and
-proxy on 6277; GET `/oauth/callback` returned 200. Both listeners were stopped.
-The callback is an SPA route; this check did not redeem an authorization code.
-Live Inspector discovery, Entra authorization/consent, and OBO are not proven
-without tenant credentials; verify compatibility in the target tenant. Entra
-and Inspector may differ in resource-indicator handling: Inspector sends the
-MCP URL as `resource` in both authorize and token requests; its interoperability
-with Entra v2 is unverified. See the [Entra authorization code flow](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow).
-The service publishes
-RFC 9728 metadata and a `WWW-Authenticate` challenge, and does not implement
-OAuth client registration.
+### Inspector 0.17.2
+
+A bare `npx @modelcontextprotocol/inspector@0.17.2` does not pin the component
+packages: their caret ranges resolved to 0.17.5 during acceptance. Use an
+isolated local directory outside the repository with this `package.json`:
+
+```json
+{
+  "private": true,
+  "dependencies": {
+    "@modelcontextprotocol/inspector": "0.17.2"
+  },
+  "overrides": {
+    "@modelcontextprotocol/inspector-client": "0.17.2",
+    "@modelcontextprotocol/inspector-server": "0.17.2",
+    "@modelcontextprotocol/inspector-cli": "0.17.2"
+  }
+}
+```
+
+Install with `npm install`. From that directory, launch in PowerShell 7:
+
+```powershell
+$env:HOST = '127.0.0.1'
+$env:ALLOWED_ORIGINS = 'http://127.0.0.1:6274'
+$env:MCP_AUTO_OPEN_ENABLED = 'false'
+$bytes = [byte[]]::new(32)
+[System.Security.Cryptography.RandomNumberGenerator]::Fill($bytes)
+$env:MCP_PROXY_AUTH_TOKEN = [Convert]::ToBase64String($bytes)
+& .\node_modules\.bin\mcp-inspector.cmd
+```
+
+Keep proxy authentication enabled. The UI is on 6274 and proxy on 6277;
+the explicit allowed origin prevents the proxy's `403 Invalid origin`.
+Keep terminal session-token URLs private and out of screenshots/log evidence.
+
+Open `http://127.0.0.1:6274`, verify the UI says 0.17.2, and configure:
+
+| Setting | Value |
+| --- | --- |
+| Transport | Streamable HTTP |
+| URL | Exact `MCP_PUBLIC_URL` |
+| Connection type | Direct |
+| OAuth client ID | Pre-registered Inspector SPA/public-client ID |
+| Client secret | Empty |
+| Scope | `api://<MCP_CLIENT_ID>/access_as_user` |
+| Redirect | `http://127.0.0.1:6274/oauth/callback` |
+
+Use the normal **Connect** flow. In the tested 0.17.2 client, Via Proxy
+returned the upstream 401 without initiating OAuth. Guided/Quick Auth Debugger
+use `/oauth/callback/debug`, which is not the registered redirect; do not add
+it as a workaround. User credentials/MFA remain interactive in the isolated
+actor profile.
+
+Object parameters such as `task` and `changes` use JSON editors. For
+`list_tasks.project_id`, enter valid JSON `null` for no project filter, a
+quoted UUID for a project, or `"inbox"` for Inbox. Leaving this union editor
+uninitialized caused an Inspector `trim` error that disabled Run Tool.
+List results can display the cosmetic "No text block matches structured
+content" warning; record the actual tool status and schema-valid result,
+not the warning as a substitute for checking success.
+
+Real authorization-code/PKCE, SPA-CORS redemption, MCP bearer validation,
+MSAL OBO and an API-backed own-project read passed in the target tenant.
+See the [acceptance record](../../verification/acceptance-results.md) for the
+exact scope and remaining cases and the
+[Entra authorization code flow](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow)
+for protocol details. The service publishes RFC 9728 metadata and a
+`WWW-Authenticate` challenge; it does not implement OAuth client registration.
 
 ## Configuration
 

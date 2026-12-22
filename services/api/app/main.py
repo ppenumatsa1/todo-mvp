@@ -275,6 +275,7 @@ def create_task(
         set_task_values(task, body.model_dump(exclude_unset=True), session, owner)
         session.add(task)
         session.flush()
+        session.refresh(task)
         return task
 
     return mutate(

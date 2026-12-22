@@ -61,6 +61,11 @@ The baseline local results below apply to source
 documentation-only head `b3b7a7a8fcbfbceaacfb66a18583049dc68d686d`.
 Android repair checks are recorded separately and do not silently inherit
 those baseline results. Automated fixtures are not live authentication.
+The integrated Android candidate `9f1098a8d19552eb68560144621076b30a63872a`
+subsequently passed all ten existing hosted checks:
+[CI](https://github.com/ppenumatsa1/todo-mvp/actions/runs/51168715652) and
+[candidate security](https://github.com/ppenumatsa1/todo-mvp/actions/runs/51168715107).
+That result predates the task-create API repair described below.
 
 | Category | Check | Result |
 | --- | --- | --- |
@@ -151,6 +156,40 @@ does not establish application acceptance merely by booting Android.
 Anonymous launch screenshots/video supplement the functional proof, not A6's
 authenticated cross-client lifecycle.
 
+### Live MCP-discovered API response defect
+
+Bob's real MCP `create_task` exposed an API contract violation: the task was
+created, but the 201 response omitted unloaded nullable ORM fields, causing
+strict MCP Task validation to report an error. Read-back and same-request
+replay reconciled exactly one task; the mutation itself was not blindly
+repeated with a new UUID. Old stored receipts retain their original response.
+
+The focused repair refreshes the just-flushed task before response/receipt
+serialization. A regression failed before that repair and passed afterward
+against disposable PostgreSQL 17: all 14 required keys, six explicit nulls
+for omitted optional values, defaults, byte-identical same-request replay,
+one persisted task, and GET/POST equality. All ten API tests, format, lint
+and mypy passed locally. Integrated hosted checks, API redeployment and the
+real Inspector create/replay retest are still pending; MCP output validation
+has not been weakened.
+
+### Privacy-reviewed visual evidence
+
+These are actual captures from the verification activities above. Media stays
+outside the Git repository; only hosted references are committed. Synthetic
+actor names are used, with no credentials, tokens, private owner IDs or
+personal data. A screenshot does not establish an unobserved timing or
+authorization result.
+
+| Cases | Actual capture | Evidence |
+| --- | --- | --- |
+| A5 | Archived travel tasks and preserved metadata in History | [Web archived History](https://github.com/user-attachments/assets/c19d7f3e-fa6a-437e-9596-7d943f6e50fe) |
+| A2, A5, A8 | Restored/renamed travel project, six active tasks, preserved active Inbox fixture after Admin project deletion | [Web active workspace](https://github.com/user-attachments/assets/542a4b90-4da8-4740-966a-36dcfdde388f) |
+| A4, A8 | Completed fixture in Inbox with its completion, due/reminder, labels, priority and notes preserved | [Web completed preservation](https://github.com/user-attachments/assets/81fe4d49-998b-460f-9d77-1fb5fe2195d0) |
+| A1, A10 (partial) | Exact repaired APK's sustained anonymous Sign In UI under official ARM translation | [Android anonymous startup](https://github.com/user-attachments/assets/f99c5113-5b68-4266-a56e-ecde80fad8b8) |
+| A1, A10 (partial) | Authentic 13.0793-second HOME-to-cold-launch recording; no authenticated operations | [Android anonymous cold-launch video](https://github.com/user-attachments/assets/e6183f5f-e1b3-4566-bcce-9a761e12bf81) |
+| A6 | Authenticated same-ID cross-client lifecycle | pending; the anonymous launch video above does not satisfy A6 |
+
 ## Summary and gaps
 The stated Web coverage for A2 and A5 is complete. The other live Web and service
 subchecks below passed; remaining client/actor combinations and unexercised
@@ -181,6 +220,7 @@ device/actor testing, evidence and final merge coordination. PR #1 remains draft
 | A5 Web archive/restore | Archived Brazil Vacation 2027 through its real confirmation. All tasks fell from six to the two unrelated active records; History showed all four archived travel tasks and the already-completed Admin fixture with metadata retained. Restoring the project returned the same four travel tasks; Personal and the other active fixture stayed unchanged. [Actual archived History screenshot](https://github.com/user-attachments/assets/c19d7f3e-fa6a-437e-9596-7d943f6e50fe). | passed for archive/restore |
 | A5 / A8 Admin project deletion and Alice refetch | In explicit Alice owner scope, Admin confirmed deletion of only Admin acceptance expendable. Project count fell from three to two. Alice independently refetched six active tasks: the edited active fixture now belonged to Inbox with notes/labels/priority/due/reminder intact. Alice History independently showed the completed fixture now in Inbox with its original notes/labels/high priority/date/reminder/completion time. Both other projects and all travel/Personal records remained intact. | passed for project deletion and metadata preservation |
 | Inspector/OBO, approximately 14:50-14:51 | The unchanged Inspector 0.17.2 Direct OAuth flow for Bob succeeded after adding the exact protected-resource HTTPS URL as a second identifier URI on the same existing MCP app. The original api:// URI, scopes, roles, grants, redirects, audience and v2 setting were preserved; no policy exception, new app, secret or domain was added. OAuth reported success, the session connected, 19 tools were listed, and list_projects returned Bob's one expected synthetic project through real MCP validation/OBO/API delegated access. No browser token extraction or facade/shim was used in this accepted flow. | passed for delegated connection and own-project read |
+| Live MCP create / API contract | Bob's new synthetic task persisted once, but strict MCP output validation rejected the API response because nullable fields were omitted. Same-request replay reproduced the same error without another task. The one-line ORM refresh repair and complete-response/replay regression passed all ten local API tests; real post-deployment retest remains pending. | defect reproduced; local repair verified |
 | Android diagnostic handoff | Embedded-Hermes fatal "Cannot find native module 'ExpoAsset'" was reproduced before UI/auth, with other required Expo modules missing from the native inventory. Reaching that original-app diagnostic required extracting its unchanged libraries inside a disposable emulator to bypass a separate translation/SoLoader issue; that diagnostic was not stock-install acceptance. The repaired release's separate unmodified stock-install results are recorded above. No phone stack trace is claimed. | original release defect identified; repaired translation launches passed |
 | Native ARM64 emulator feasibility | Official emulator 37.3.10 with an official ARM64 image rejects launch on this Intel x86_64 Windows host, including with acceleration disabled: "Avd's CPU Architecture 'arm64' is not supported by the QEMU2 emulator on x86_64 host. System image must match the host architecture." Stock ARM-translation installation is a separate context and cannot satisfy or be relabeled as native ARM64 system-image verification. Clean replacement build and correctly labeled stock-install proof continue independently. | native ARM64 execution unavailable on this host |
 | A1 Android install/startup | Original phone installation succeeded then immediately crashed, as reported by the owner. The clean, same-key v2 replacement passed exact-artifact stock installation and three sustained cold launches to anonymous Sign In under official API 35 ARM translation. Native ARM64 system-image and actual managed-phone sign-in remain unverified. | original failed; replacement partially verified |
