@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Task } from "../../../contracts/types";
 import {
+  canSelectOwner,
   eligibleReminders,
   newReminders,
   preferredSignInBrowser,
@@ -36,6 +37,25 @@ test("single-tenant authority requires an explicit tenant UUID", () => {
   for (const value of ["", "common", "organizations", "consumers", "bad/id"]) {
     assert.equal(validTenantId(value), false);
   }
+});
+
+test("owner selection defaults to self and requires server Admin context and a named option", () => {
+  const option = { id: "permitted-owner", name: "Example owner" };
+  assert.equal(canSelectOwner(null, ""), true);
+  assert.equal(canSelectOwner(null, option.id), false);
+  assert.equal(
+    canSelectOwner({ is_admin: false, users: [option] }, option.id),
+    false,
+  );
+  assert.equal(
+    canSelectOwner({ is_admin: true, users: [option] }, option.id),
+    true,
+  );
+  assert.equal(
+    canSelectOwner({ is_admin: true, users: [option] }, "unlisted-owner"),
+    false,
+  );
+  assert.equal(canSelectOwner({ is_admin: true, users: [] }, ""), true);
 });
 
 test("bearer destinations require HTTPS except opted-in local development", async () => {
@@ -123,6 +143,112 @@ test("archived, completed and unknown-project reminders are never displayed", ()
     eligibleReminders(tasks, projects).map((task) => task.id),
     ["inbox", "active"],
   );
+});
+
+test("account context is authenticated, excludes a selected owner and uses only named choices", async () => {
+  const original = global.fetch;
+  const id = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+  const context = {
+    is_admin: true,
+    users: [{ id, name: "Example owner" }],
+  };
+  let url = "";
+  let options: RequestInit | undefined;
+  global.fetch = (async (input, init) => {
+    url = String(input);
+    options = init;
+    return new Response(JSON.stringify(context));
+  }) as typeof fetch;
+  try {
+    const api = new Api(
+      "https://example.test",
+      async () => "test-token",
+      "previous-owner",
+      () => {
+        throw new Error("GET must not allocate a mutation ID.");
+      },
+    );
+    assert.deepEqual(await api.me(), context);
+    assert.equal(url, "https://example.test/me");
+    assert.equal(options?.method, "GET");
+    assert.equal(
+      (options?.headers as Record<string, string>).Authorization,
+      "Bearer test-token",
+    );
+    context.is_admin = false;
+    context.users = [];
+    assert.deepEqual(await api.me(), { is_admin: false, users: [] });
+  } finally {
+    global.fetch = original;
+  }
+});
+
+test("account context rejects malformed data and directories for standard users without an ID fallback", async () => {
+  const original = global.fetch;
+  const id = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+  const user = { id, name: "Example owner" };
+  const invalid = [
+    null,
+    {},
+    { is_admin: "true", users: [] },
+    { is_admin: true, users: null },
+    { is_admin: false, users: [user] },
+    { is_admin: true, users: [null] },
+    { is_admin: true, users: [{ ...user, id: "not-an-object-id" }] },
+    { is_admin: true, users: [{ id }] },
+    { is_admin: true, users: [{ ...user, name: "  " }] },
+    { is_admin: true, users: [{ ...user, name: id }] },
+    { is_admin: true, users: [{ ...user, name: "Example\nowner" }] },
+    { is_admin: true, users: [user, { ...user, id: id.toUpperCase() }] },
+  ];
+  try {
+    const api = new Api(
+      "https://example.test",
+      async () => "test-token",
+      "",
+      () => "unused",
+    );
+    for (const context of invalid) {
+      global.fetch = (async () =>
+        new Response(JSON.stringify(context))) as typeof fetch;
+      await assert.rejects(() => api.me(), {
+        message: "API returned an invalid account context.",
+      });
+    }
+  } finally {
+    global.fetch = original;
+  }
+});
+
+test("account-context network, HTTP, JSON and configuration failures stay explicit", async () => {
+  const original = global.fetch;
+  try {
+    const api = new Api(
+      "https://example.test",
+      async () => "test-token",
+      "",
+      () => "unused",
+    );
+    global.fetch = async () => {
+      throw new TypeError("offline");
+    };
+    await assert.rejects(() => api.me(), /offline/);
+    global.fetch = async () => new Response("Forbidden", { status: 403 });
+    await assert.rejects(() => api.me(), /API 403/);
+    global.fetch = async () => new Response("invalid JSON");
+    await assert.rejects(() => api.me(), SyntaxError);
+    const insecure = new Api(
+      "http://example.test",
+      async () => {
+        assert.fail("Invalid configuration must fail before reading a token.");
+      },
+      "",
+      () => "unused",
+    );
+    await assert.rejects(() => insecure.me(), /HTTPS/);
+  } finally {
+    global.fetch = original;
+  }
 });
 
 test("API sends delegated token, owner, timezone and filters; handles 204", async () => {

@@ -4,7 +4,9 @@ import type {
   TaskInput,
   TaskPatch,
   TaskView,
+  UserContext,
 } from "../../../contracts/types";
+import { validUuid } from "./logic";
 
 export type Filters = {
   q?: string;
@@ -118,6 +120,51 @@ export class Api {
     };
     return send();
   }
+  me = async (): Promise<UserContext> => {
+    const invalid = "API returned an invalid account context.";
+    const context = await new Api(
+      this.base,
+      this.token,
+      "",
+      this.newRequestId,
+      this.allowLocalHttp,
+    ).request<unknown>("/me");
+    if (
+      !context ||
+      typeof context !== "object" ||
+      !("is_admin" in context) ||
+      typeof context.is_admin !== "boolean" ||
+      !("users" in context) ||
+      !Array.isArray(context.users) ||
+      (!context.is_admin && context.users.length > 0)
+    ) {
+      throw new Error(invalid);
+    }
+    const ids = new Set<string>();
+    const users = context.users.map((user: unknown) => {
+      if (
+        !user ||
+        typeof user !== "object" ||
+        !("id" in user) ||
+        typeof user.id !== "string" ||
+        !validUuid(user.id) ||
+        ids.has(user.id.toLowerCase()) ||
+        !("name" in user) ||
+        typeof user.name !== "string" ||
+        !user.name.trim() ||
+        validUuid(user.name.trim()) ||
+        Array.from(user.name).some((character) => {
+          const code = character.charCodeAt(0);
+          return code < 32 || code === 127;
+        })
+      ) {
+        throw new Error(invalid);
+      }
+      ids.add(user.id.toLowerCase());
+      return { id: user.id, name: user.name.trim() };
+    });
+    return { is_admin: context.is_admin, users };
+  };
   projects = () =>
     this.request<Project[]>("/projects", "GET", undefined, {
       include_archived: "true",

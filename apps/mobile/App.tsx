@@ -27,6 +27,7 @@ import type {
   Task,
   TaskInput,
   TaskView,
+  UserContext,
 } from "../../contracts/types";
 import {
   Api,
@@ -35,6 +36,7 @@ import {
   type Filters,
 } from "./src/api";
 import {
+  canSelectOwner,
   eligibleReminders,
   newReminders,
   preferredSignInBrowser,
@@ -143,8 +145,11 @@ export default function App() {
   const tokens = useRef<Tokens | null>(null);
   const refresh = useRef<Promise<Tokens> | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
-  const [ownerInput, setOwnerInput] = useState("");
   const [owner, setOwner] = useState("");
+  const [userContext, setUserContext] = useState<UserContext | null>(null);
+  const [profileError, setProfileError] = useState("");
+  const [profileBusy, setProfileBusy] = useState(false);
+  const [profileRevision, setProfileRevision] = useState(0);
   const [view, setView] = useState<TaskView>("all");
   const [filter, setFilter] = useState<Filters>({});
   const [projects, setProjects] = useState<Project[]>([]);
@@ -160,6 +165,7 @@ export default function App() {
   const seen = useRef(new Set<string>());
   const appActive = useRef(AppState.currentState === "active");
   const sessionId = useRef(0);
+  const ownerScopeId = useRef(0);
   const mutationPending = useRef(false);
   const uncertainPending = useRef(false);
   const [mutationBusy, setMutationBusy] = useState(false);
@@ -203,6 +209,11 @@ export default function App() {
     () =>
       new Api(baseUrl, token, owner, () => Crypto.randomUUID(), allowLocalHttp),
     [owner, token],
+  );
+  const profileApi = useMemo(
+    () =>
+      new Api(baseUrl, token, "", () => Crypto.randomUUID(), allowLocalHttp),
+    [token],
   );
 
   const signIn = async () => {
@@ -250,7 +261,11 @@ export default function App() {
         );
         tokens.current = response;
         sessionId.current++;
+        ownerScopeId.current++;
         seen.current.clear();
+        setOwner("");
+        setUserContext(null);
+        setProfileError("");
         setSignedIn(true);
       } else if (result.type === "error")
         throw new Error(result.error?.message || "Sign-in failed.");
@@ -262,12 +277,16 @@ export default function App() {
   };
   const signOut = () => {
     sessionId.current++;
+    ownerScopeId.current++;
     tokens.current = null;
     refresh.current = null;
     seen.current.clear();
     setSignedIn(false);
     setOwner("");
-    setOwnerInput("");
+    setUserContext(null);
+    setProfileError("");
+    setProfileBusy(false);
+    setProfileRevision(0);
     setTasks([]);
     setProjects([]);
     setError("");
@@ -275,6 +294,10 @@ export default function App() {
     setShowTaskEditor(false);
     setDraft(emptyDraft());
     setEditingProject(null);
+    setProjectName("");
+    setFilter({});
+    setView("all");
+    setShowFilters(false);
     uncertainPending.current = false;
     setUncertain(null);
   };
@@ -282,19 +305,43 @@ export default function App() {
   useEffect(() => {
     if (!signedIn) return;
     let live = true;
+    const session = sessionId.current;
+    setUserContext(null);
+    setProfileError("");
+    setProfileBusy(true);
+    void profileApi
+      .me()
+      .then((context) => {
+        if (live && session === sessionId.current) setUserContext(context);
+      })
+      .catch((e: unknown) => {
+        if (live && session === sessionId.current) setProfileError(message(e));
+      })
+      .finally(() => {
+        if (live && session === sessionId.current) setProfileBusy(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, [profileApi, signedIn, profileRevision]);
+
+  useEffect(() => {
+    if (!signedIn) return;
+    let live = true;
+    const scope = ownerScopeId.current;
     const fetchData = async () => {
       try {
         const [p, t] = await Promise.all([
           api.projects(),
           api.tasks(view, timezone(), filter),
         ]);
-        if (live) {
+        if (live && scope === ownerScopeId.current) {
           setProjects(p);
           setTasks(t);
           setError("");
         }
       } catch (e) {
-        if (live) setError(message(e));
+        if (live && scope === ownerScopeId.current) setError(message(e));
       }
     };
     void fetchData();
@@ -306,6 +353,7 @@ export default function App() {
   useEffect(() => {
     if (!signedIn) return;
     let live = true;
+    const scope = ownerScopeId.current;
     let pending = false;
     const poll = async () => {
       if (!appActive.current || pending) return;
@@ -315,7 +363,7 @@ export default function App() {
           api.reminders(),
           api.projects(),
         ]);
-        if (live && appActive.current) {
+        if (live && scope === ownerScopeId.current && appActive.current) {
           const fresh = newReminders(
             eligibleReminders(due, currentProjects),
             seen.current,
@@ -324,7 +372,7 @@ export default function App() {
             Alert.alert("Reminders", fresh.map((t) => t.title).join("\n"));
         }
       } catch (e) {
-        if (live) setError(message(e));
+        if (live && scope === ownerScopeId.current) setError(message(e));
       } finally {
         pending = false;
       }
@@ -347,6 +395,30 @@ export default function App() {
       listener.remove();
     };
   }, [api, signedIn, revision]);
+
+  const selectOwner = (nextOwner: string) => {
+    if (mutationPending.current || uncertainPending.current) return;
+    if (!canSelectOwner(userContext, nextOwner)) {
+      setError("This user is not available for the current account.");
+      return;
+    }
+    if (nextOwner === owner) return;
+    ownerScopeId.current++;
+    seen.current.clear();
+    setOwner(nextOwner);
+    setTasks([]);
+    setProjects([]);
+    setEditingTask(null);
+    setShowTaskEditor(false);
+    setDraft(emptyDraft());
+    setEditingProject(null);
+    setProjectName("");
+    setFilter({});
+  };
+  const ownerLabel =
+    userContext?.is_admin && owner
+      ? userContext.users.find((user) => user.id === owner)?.name || "My tasks"
+      : "My tasks";
 
   const mutate = async (
     fn: () => Promise<unknown>,
@@ -454,6 +526,11 @@ export default function App() {
               {error}
             </Text>
           )}
+          {!!profileError && (
+            <Text accessibilityRole="alert" style={styles.error}>
+              {profileError}
+            </Text>
+          )}
           {uncertain && (
             <View style={styles.card}>
               <Text>
@@ -521,29 +598,36 @@ export default function App() {
                   }
                 />
               </Actions>
-              <Field
-                label="Admin: owner object ID (blank for me)"
-                value={ownerInput}
-                onChangeText={setOwnerInput}
-                placeholder="Entra object ID"
-              />
-              <Button
-                title="Select owner"
-                disabled={!!uncertain || mutationBusy}
-                onPress={() => {
-                  if (ownerInput.trim() !== owner) {
-                    setTasks([]);
-                    setProjects([]);
-                  }
-                  setOwner(ownerInput.trim());
-                  setEditingTask(null);
-                  setShowTaskEditor(false);
-                  setEditingProject(null);
-                  setProjectName("");
-                }}
-              />
+              {profileBusy && <Text>Loading account permissions…</Text>}
+              {!!profileError && (
+                <Button
+                  title="Retry account permissions"
+                  disabled={mutationBusy || !!uncertain}
+                  onPress={() => setProfileRevision((r) => r + 1)}
+                />
+              )}
+              {userContext?.is_admin && (
+                <View style={styles.card}>
+                  <Text style={styles.label}>View tasks for</Text>
+                  <Actions>
+                    <Button
+                      title={`${owner === "" ? "✓ " : ""}My tasks`}
+                      disabled={mutationBusy || !!uncertain}
+                      onPress={() => selectOwner("")}
+                    />
+                    {userContext.users.map((user) => (
+                      <Button
+                        key={user.id}
+                        title={`${owner === user.id ? "✓ " : ""}${user.name}`}
+                        disabled={mutationBusy || !!uncertain}
+                        onPress={() => selectOwner(user.id)}
+                      />
+                    ))}
+                  </Actions>
+                </View>
+              )}
               <Text>
-                Owner: {owner || "Me"} · Time zone: {timezone()}
+                {ownerLabel} · Time zone: {timezone()}
               </Text>
               <Text style={styles.section}>Projects</Text>
               <Field

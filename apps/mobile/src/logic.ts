@@ -1,9 +1,13 @@
-import type { Project, Task } from "../../../contracts/types";
+import type { Project, Task, UserContext } from "../../../contracts/types";
 
-export function validTenantId(value: string): boolean {
+export function validUuid(value: string): boolean {
   return /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(
     value,
   );
+}
+
+export function validTenantId(value: string): boolean {
+  return validUuid(value);
 }
 
 const signInBrowsers = ["com.android.chrome", "com.microsoft.emmx"];
@@ -13,6 +17,17 @@ export function preferredSignInBrowser(
   installed: readonly string[],
 ): string | undefined {
   return signInBrowsers.find((name) => installed.includes(name));
+}
+
+export function canSelectOwner(
+  context: UserContext | null,
+  owner: string,
+): boolean {
+  return (
+    owner === "" ||
+    (context?.is_admin === true &&
+      context.users.some((user) => user.id === owner))
+  );
 }
 
 export function validDateOnly(value: string): boolean {
