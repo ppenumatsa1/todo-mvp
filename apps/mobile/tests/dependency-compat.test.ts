@@ -15,28 +15,48 @@ test("Android autolinking includes nested Expo startup and authentication module
   const cli = requireFromApp.resolve(
     "expo-modules-autolinking/bin/expo-modules-autolinking.js",
   );
-  const result = JSON.parse(
-    execFileSync(
-      process.execPath,
-      [cli, "resolve", "--platform", "android", "--json"],
-      { encoding: "utf8" },
-    ),
-  ) as {
-    modules: { packageName: string; projects: { modules: string[] }[] }[];
-  };
-  for (const name of [
-    "expo-asset",
-    "expo-constants",
-    "expo-file-system",
-    "expo-application",
-    "expo-crypto",
-    "expo-linking",
-    "expo-web-browser",
-  ]) {
-    const module = result.modules.find((entry) => entry.packageName === name);
+  for (const projectRoot of [process.cwd(), path.resolve("android")]) {
+    const result = JSON.parse(
+      execFileSync(
+        process.execPath,
+        [
+          cli,
+          "resolve",
+          "--platform",
+          "android",
+          "--json",
+          "--project-root",
+          projectRoot,
+        ],
+        { encoding: "utf8" },
+      ),
+    ) as {
+      modules: {
+        packageName: string;
+        projects: { modules: string[] }[];
+        plugins?: { id: string }[];
+      }[];
+    };
+    for (const name of [
+      "expo-asset",
+      "expo-constants",
+      "expo-file-system",
+      "expo-application",
+      "expo-crypto",
+      "expo-linking",
+      "expo-web-browser",
+    ]) {
+      const module = result.modules.find((entry) => entry.packageName === name);
+      assert.ok(
+        module?.projects.some((project) => project.modules.length > 0),
+        `${name} must have a native module when resolving from ${projectRoot}`,
+      );
+    }
     assert.ok(
-      module?.projects.some((project) => project.modules.length > 0),
-      `${name} must have a native module in the release build`,
+      result.modules
+        .find((entry) => entry.packageName === "expo-modules-core")
+        ?.plugins?.some((plugin) => plugin.id === "expo-module-gradle-plugin"),
+      `The core Gradle plugin must resolve from ${projectRoot}`,
     );
   }
 });

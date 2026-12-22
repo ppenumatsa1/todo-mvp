@@ -11,7 +11,10 @@
       "searchPaths": [
         "./node_modules",
         "./node_modules/expo/node_modules",
-        "./node_modules/expo-auth-session/node_modules"
+        "./node_modules/expo-auth-session/node_modules",
+        "../node_modules",
+        "../node_modules/expo/node_modules",
+        "../node_modules/expo-auth-session/node_modules"
       ]
     }
   },
