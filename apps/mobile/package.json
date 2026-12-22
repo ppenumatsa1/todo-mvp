@@ -1,0 +1,35 @@
+{
+  "name": "todo-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "main": "node_modules/expo/AppEntry.js",
+  "scripts": {
+    "start": "expo start --dev-client",
+    "android": "expo run:android",
+    "build": "expo export --platform android --output-dir dist",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "lint": "eslint App.tsx src tests",
+    "format:check": "prettier --check App.tsx src tests metro.config.js eslint.config.mjs app.json eas.json package.json tsconfig.json README.md",
+    "format": "prettier --write App.tsx src tests metro.config.js eslint.config.mjs app.json eas.json package.json tsconfig.json README.md",
+    "ios": "expo run:ios"
+  },
+  "dependencies": {
+    "expo": "53.0.27",
+    "expo-auth-session": "6.2.1",
+    "expo-crypto": "14.1.5",
+    "expo-dev-client": "5.2.4",
+    "expo-web-browser": "14.2.0",
+    "react": "19.0.0",
+    "react-native": "0.79.6"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.31.0",
+    "@types/react": "19.0.10",
+    "eslint": "9.31.0",
+    "prettier": "3.6.2",
+    "tsx": "4.20.3",
+    "typescript": "5.8.3",
+    "typescript-eslint": "8.38.0"
+  }
+}

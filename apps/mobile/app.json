@@ -1,0 +1,11 @@
+{
+  "expo": {
+    "name": "Todo MVP",
+    "slug": "todo-mvp",
+    "version": "1.0.0",
+    "scheme": "todomvp",
+    "orientation": "portrait",
+    "android": { "package": "com.todomvp.mobile" },
+    "ios": { "bundleIdentifier": "com.todomvp.mobile" }
+  }
+}

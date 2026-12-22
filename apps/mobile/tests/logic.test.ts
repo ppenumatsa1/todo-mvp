@@ -1,0 +1,182 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { Task } from "../../../contracts/types";
+import {
+  eligibleReminders,
+  newReminders,
+  toInstant,
+  validDateOnly,
+  validTenantId,
+} from "../src/logic";
+import { Api, UncertainMutation, validateApiBaseUrl } from "../src/api";
+
+test("date-only validation does not shift dates or admit impossible days", () => {
+  assert.equal(validDateOnly("2024-02-29"), true);
+  assert.equal(validDateOnly("2025-02-29"), false);
+  assert.equal(validDateOnly("2025-13-01"), false);
+  assert.equal(validDateOnly("2025-1-01"), false);
+});
+
+test("single-tenant authority requires an explicit tenant UUID", () => {
+  assert.equal(validTenantId("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"), true);
+  for (const value of ["", "common", "organizations", "consumers", "bad/id"]) {
+    assert.equal(validTenantId(value), false);
+  }
+});
+
+test("bearer destinations require HTTPS except opted-in local development", async () => {
+  assert.doesNotThrow(() => validateApiBaseUrl("https://api.example.test/v1"));
+  for (const url of [
+    "http://example.test",
+    "http://10.0.2.2",
+    "https://trusted.test@evil.test",
+    "https://evil.test\\@trusted.test",
+    "https://example.test/?other=1",
+  ]) {
+    assert.throws(() => validateApiBaseUrl(url));
+  }
+  for (const url of [
+    "http://localhost:8000",
+    "http://127.0.0.1:8000",
+    "http://10.0.2.2:8000",
+  ]) {
+    assert.doesNotThrow(() => validateApiBaseUrl(url, true));
+  }
+  assert.throws(() => validateApiBaseUrl("http://10.0.2.2.evil.test", true));
+  let tokenRequested = false;
+  const api = new Api(
+    "http://example.test",
+    async () => {
+      tokenRequested = true;
+      return "token";
+    },
+    "",
+    () => "id",
+  );
+  await assert.rejects(() => api.projects(), /HTTPS/);
+  assert.equal(tokenRequested, false);
+});
+
+test("instants preserve explicit offsets and reject invalid date-times", () => {
+  assert.equal(
+    toInstant("2026-03-08T01:30:45.123456-05:00"),
+    "2026-03-08T01:30:45.123456-05:00",
+  );
+  assert.equal(toInstant("2026-03-08T12:30Z"), "2026-03-08T12:30Z");
+  assert.throws(() => toInstant("2026-02-30T12:00Z"));
+  assert.throws(() => toInstant("2026-01-01T25:00Z"));
+});
+
+test("reminders deduplicate by task and instant for session, not just task", () => {
+  const task = { id: "1", reminder_at: "2026-01-01T00:00:00Z" } as Task;
+  const seen = new Set<string>();
+  assert.equal(newReminders([task, task], seen).length, 1);
+  assert.equal(newReminders([task], seen).length, 0);
+  assert.equal(
+    newReminders([{ ...task, reminder_at: "2026-01-02T00:00:00Z" }], seen)
+      .length,
+    1,
+  );
+});
+
+test("archived, completed and unknown-project reminders are never displayed", () => {
+  const tasks = [
+    { id: "inbox", project_id: null, completed: false },
+    { id: "active", project_id: "active", completed: false },
+    { id: "archived", project_id: "archived", completed: false },
+    { id: "unknown", project_id: "unknown", completed: false },
+    { id: "done", project_id: null, completed: true },
+  ] as Task[];
+  const projects = [
+    { id: "active", archived: false },
+    { id: "archived", archived: true },
+  ] as import("../../../contracts/types").Project[];
+  assert.deepEqual(
+    eligibleReminders(tasks, projects).map((task) => task.id),
+    ["inbox", "active"],
+  );
+});
+
+test("API sends delegated token, owner, timezone and filters; handles 204", async () => {
+  const original = global.fetch;
+  const calls: { url: string; init?: RequestInit }[] = [];
+  global.fetch = (async (input, init) => {
+    calls.push({ url: String(input), init });
+    return calls.length === 1
+      ? new Response("[]", { status: 200 })
+      : new Response(null, { status: 204 });
+  }) as typeof fetch;
+  try {
+    const api = new Api(
+      "https://example.test/",
+      async () => "token",
+      "owner id",
+      () => "request-id",
+    );
+    await api.tasks("today", "America/New_York", {
+      q: "milk & tea",
+      completed: "false",
+    });
+    await api.deleteProject("a/b", true);
+    const url = new URL(calls[0].url);
+    assert.equal(url.pathname, "/tasks");
+    assert.equal(url.searchParams.get("owner_id"), "owner id");
+    assert.equal(url.searchParams.get("timezone"), "America/New_York");
+    assert.equal(url.searchParams.get("q"), "milk & tea");
+    assert.equal(url.searchParams.get("completed"), "false");
+    assert.equal(
+      (calls[0].init?.headers as Record<string, string>).Authorization,
+      "Bearer token",
+    );
+    assert.match(calls[1].url, /\/projects\/a%2Fb/);
+    assert.equal(calls[1].init?.method, "DELETE");
+    assert.equal(
+      (calls[1].init?.headers as Record<string, string>)["X-Request-ID"],
+      "request-id",
+    );
+    assert.equal(
+      (calls[1].init?.headers as Record<string, string>)[
+        "X-Confirm-Destructive"
+      ],
+      "true",
+    );
+  } finally {
+    global.fetch = original;
+  }
+});
+
+test("uncertain mutation replays the same request ID and payload", async () => {
+  const original = global.fetch;
+  const calls: RequestInit[] = [];
+  global.fetch = (async (_input, init) => {
+    calls.push(init!);
+    if (calls.length === 1) throw new TypeError("disconnected");
+    return new Response('{"id":"created"}', { status: 201 });
+  }) as typeof fetch;
+  try {
+    let counter = 0;
+    const api = new Api(
+      "https://example.test",
+      async () => "token",
+      "",
+      () => `id-${++counter}`,
+    );
+    let failure: unknown;
+    try {
+      await api.createProject("First");
+    } catch (e) {
+      failure = e;
+    }
+    assert.ok(failure instanceof UncertainMutation);
+    await failure.retry();
+    assert.equal(counter, 1);
+    assert.equal(
+      (calls[0].headers as Record<string, string>)["X-Request-ID"],
+      "id-1",
+    );
+    assert.deepEqual(calls[0], calls[1]);
+    await assert.rejects(() => api.deleteTask("x", false), /confirmation/i);
+  } finally {
+    global.fetch = original;
+  }
+});
