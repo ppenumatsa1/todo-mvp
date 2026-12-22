@@ -1,13 +1,17 @@
 # Acceptance matrix and results
 
 ## Run context
-- Profile: POC; source and deployed image digests: unverified until recorded.
+- Profile: POC; candidate source revision for the recorded local checks and release APK: `0869680b539708e466f7b21463be318a7bd2dcbd`. Later commits change documentation and repository attributes only. Its server, web, infrastructure, script and contract files are identical to `e545c15fd23d0c2d4363a603bcf47e2e0c9a7fd1`, the revision the coordinator built and deployed. Observed deployed image digests are recorded by the coordinator outside Git and are unverified here.
 - Environment: synthetic data; deployed configuration and private evidence kept outside Git.
 - Operator: authorized project owner; builder and verifier independence not claimed.
 - Start: 2026-12-22 10:05:27 -06:00. Initial native trust wait: approximately
-  10:06-10:22 -06:00. Through 11:30 CST the elapsed wall time was approximately
-  85 minutes, including implementation, verification and coordination.
+  10:06-10:22 -06:00. Through 12:45 CST the elapsed wall time was approximately
+  160 minutes, including implementation, verification and coordination.
   Active and coordination time were not separately measured; end time is pending.
+  Observed bottlenecks: the native Android route (Windows path-length failures
+  in a deep checkout, then a 12-minute release build from a short path), mobile
+  dependency advisories that needed compatibility adaptations, and a Key Vault
+  policy conflict found during provisioning.
 
 ## Requirement and case matrix
 | Case | Expected result | Result | Observation / evidence |
@@ -32,20 +36,61 @@ operations. Manual cases must retain safe actor, input, expected/observed
 effects and evidence without tokens, private mappings, screenshots or task data.
 There is no AI/model evaluation in this application.
 
-Local checks of preliminary source commit `42b1328f712930bce5bb222afb361a1b1bc0c82e`
-included nine API tests with disposable PostgreSQL 17, 17 web tests and a web
-build, eight mobile tests, 13 synthetic preflight tests, Bicep lint/build, and
-a staged Gitleaks scan with no findings. A native debug APK was built locally;
-its deployed configuration, device execution and source-to-artifact mapping
-are not verified.
+Local results for candidate source commit `0869680b539708e466f7b21463be318a7bd2dcbd`
+are below; later commits change documentation and repository attributes only.
+They are local and synthetic, not live acceptance, and no pull-request CI run
+is recorded here.
 
-The initial OSV dependency scan found vulnerable dependencies; the initial
-Semgrep scan produced an unclassified finding. These results do not pass the
-security baseline. Remediation and a full scan of the final candidate remain
-required. CodeQL default setup has no configured languages because GitHub
-rejected language selection while the default branch has no source. Candidate
-CodeQL coverage remains unverified.
+| Category | Check | Result |
+| --- | --- | --- |
+| Functional | API format, lint, mypy and 9 tests against disposable PostgreSQL 17 with the pinned development requirements | passed |
+| Functional | Web format, lint, typecheck, build and 23 tests (Linux container, Node 22.23) | passed |
+| Functional | Mobile `npm ci`, 12 tests, format, lint, typecheck and Android JavaScript export (Linux container, Node 22.23; Windows, Node 22.24) | passed |
+| Functional | MCP format, lint, mypy and 6 tests | passed |
+| Functional | 14 preflight tests, 6 evidence-evaluator tests and Bicep lint | passed |
+| Security | Gitleaks 8.30.1 on staged files | passed, no findings |
+| Security | OSV-Scanner 2.7.1 over six dependency inventories (mobile 692, web 321, API 36 runtime and 49 development, MCP 34 runtime and 45 development packages) evaluated with the pinned gate | passed, no findings |
+| Security | Semgrep 1.99.0 `p/security-audit` over 28 tracked application source files and the six adapted installed dependency files | passed, no findings |
+| Security | CodeQL | unverified: default setup has no languages and GitHub rejected language selection while the default branch has no source |
+| Security | Dependabot security updates, secret scanning and push protection | enabled in repository settings (read back); no finding exercised them |
+| Structural | Pinned POC project-compliance validator | passed (structure only) |
+| Telemetry | Privacy-safe telemetry and deployed observability | unverified |
+
+A release-variant APK for `arm64-v8a` was built from a `git archive` export of that
+commit (`apps/mobile` tree `c4043dbfcf48cad80d8aefd879ea1f27b5dddc39`, `contracts`
+tree `e33c4824942f6584bedae63baf31d7cea75cd66c`) in a short working path. Public
+client settings were compiled in from protected configuration, and the APK was
+signed with a project-local POC key kept outside Git (signer certificate SHA-256
+`85be5ab10ed82b3ff1503aae9f5d99b3aadc5a5d9e4b833c342c2b45019a81c0`). Two builds,
+one from a CRLF export and one from an LF export, produced byte-identical APKs.
+Static checks passed: APK Signature Scheme v2 and v3 verification with one
+signer, 16 KB zip alignment, package `com.todomvp.mobile`, SDK 24 to 35, not
+debuggable, only the `INTERNET` and `VIBRATE` permissions plus the app-internal
+receiver permission, no cleartext-traffic flag, backup disabled, the `todomvp`
+scheme, and an embedded Hermes bundle that contains the HTTPS API host and the
+public client settings and no local-HTTP switch. Artifact SHA-256:
+`314C8E9A0898CF5BE12352D0E17EEDB311B4240D61AB032EAAEA1A78C229A5AA`; size
+22,021,276 bytes. The APK has not been installed or run on a device in this
+record, so native sign-in, reminder popups, editing and cross-client journeys
+(A1, A3, A6 and A9) remain unverified.
+
+The mobile compatibility script and scoped overrides remediate the dependency
+advisories found by the first OSV scan; the Semgrep finding from the first scan
+was remediated in the web nginx configuration. These results apply only to the
+candidate above.
 
 ## Summary and gaps
 All live acceptance remains unverified. Coordinator owns real deployment,
-device/actor testing, evidence and final merge coordination.
+device/actor testing, evidence and final merge coordination. Known gaps:
+- No pull-request CI result is recorded. CodeQL has no configured language and
+  cannot be configured until the default branch contains source.
+- Real Entra sign-in, the on-behalf-of exchange, the MCP Inspector connection
+  and device execution are untested here. The confirmation header and request
+  ID are caller assertions, not proof of human intent.
+- Deployed runtime behavior, including access to the mounted MCP certificate by
+  the non-root user, is outside this record.
+- The npm lockfiles resolve through a public Microsoft package feed with pinned
+  integrity hashes; regenerate them against the default registry from an
+  unrestricted network if that feed becomes unavailable.
+- The mobile compatibility script modifies installed dependency files. It is
+  fail-closed and scanned, but must be reevaluated when Expo or Metro change.

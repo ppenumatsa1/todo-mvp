@@ -26,6 +26,41 @@ Check web, API and MCP health and an authenticated authorized workflow, actual
 database effects, privacy-safe telemetry and A1-A10 as applicable. A health
 endpoint alone is not functional or identity acceptance.
 
+## Android release APK for device acceptance
+The mobile acceptance artifact is a signed release-variant APK with the
+JavaScript bundle embedded; it needs no Metro or development server. It targets
+`arm64-v8a` only and is signed with a project-local POC key kept outside Git.
+The public mobile client settings (tenant, public-client application ID, API
+scope and HTTPS API URL) are compiled in at build time. It contains no secret,
+and release builds never allow HTTP.
+
+Before installing, compare the file's SHA-256 with the value in the
+[acceptance record](../verification/acceptance-results.md) or the coordinator's
+handoff (`Get-FileHash -Algorithm SHA256 <apk>` on Windows, `sha256sum <apk>`
+elsewhere). Do not install a file whose hash differs.
+
+1. With USB debugging enabled and the device authorized, run
+   `adb install -r todo-mvp-release.apk`.
+   - `INSTALL_FAILED_UPDATE_INCOMPATIBLE`: an app with the same package signed
+     by another key is installed. Run `adb uninstall com.todomvp.mobile` and
+     retry; tokens live only in memory, so nothing is lost.
+   - `INSTALL_FAILED_NO_MATCHING_ABIS`: the device is not 64-bit ARM.
+2. Without `adb`, copy the APK to the device, open it from the Files app, allow
+   "Install unknown apps" for that app when Android prompts, and confirm. If
+   Play Protect reports an unrecognized developer, choose "Install anyway" only
+   after the hash matched. Remove the unknown-apps permission afterwards.
+3. Open **Todo MVP** and sign in with an approved acceptance actor. The app
+   opens the system browser for the Microsoft Entra authorization-code flow
+   with PKCE and returns through `todomvp://auth`. A browser that never returns
+   usually means the redirect is not registered exactly on the mobile
+   public-client registration (see [the mobile README](../apps/mobile/README.md)).
+   Never paste tokens into notes or tickets.
+4. For each manual case record the date, time zone, Android version, device
+   class (not serial number), APK hash, actor role, case and observed result.
+   Keep private identifiers, tokens, task data and screenshots out of Git.
+5. Remove the app afterwards with `adb uninstall com.todomvp.mobile` or
+   Android Settings.
+
 ## Rollback and recovery
 The owner authorizes rollback to a known prior image/revision. Verify the
 restored state and reconcile database effects before any retry; infrastructure
