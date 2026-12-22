@@ -14,9 +14,9 @@ jobs:
     name: ARM64 emulator feasibility, not application acceptance
     runs-on: macos-15
     timeout-minutes: 25
-    env:
-      ANDROID_HOME: ${{ runner.temp }}/todo-android-sdk
-      ANDROID_AVD_HOME: ${{ runner.temp }}/todo-android-avd
+    defaults:
+      run:
+        shell: bash
     steps:
       - name: Require matching native ARM64 host
         run: |
@@ -25,12 +25,15 @@ jobs:
       - name: Install official Android SDK and ARM64 image
         run: |
           export JAVA_HOME="$JAVA_HOME_17_arm64"
+          export ANDROID_HOME="$RUNNER_TEMP/todo-android-sdk"
           brew install --cask --quiet android-commandlinetools
           tools="$(brew --prefix)/share/android-commandlinetools/cmdline-tools/latest/bin"
           printf 'y\n%.0s' {1..100} | "$tools/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses > "$RUNNER_TEMP/android-licenses.log"
           "$tools/sdkmanager" --sdk_root="$ANDROID_HOME" \
             platform-tools emulator "system-images;android-30;google_apis;arm64-v8a"
           echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_AVD_HOME=$RUNNER_TEMP/todo-android-avd" >> "$GITHUB_ENV"
           echo "$tools" >> "$GITHUB_PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
