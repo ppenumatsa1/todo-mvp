@@ -74,9 +74,13 @@ jobs:
           export ANDROID_HOME="$RUNNER_TEMP/todo-android-sdk"
           brew install --cask --quiet android-commandlinetools
           tools="$(brew --prefix)/share/android-commandlinetools/cmdline-tools/latest/bin"
-          printf 'y\n%.0s' {1..100} | "$tools/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses > "$RUNNER_TEMP/android-licenses.log"
+          set +e
+          yes | "$tools/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses > "$RUNNER_TEMP/android-licenses.log"
+          license_status=("${PIPESTATUS[@]}")
+          set -e
+          test "${license_status[1]}" -eq 0
           "$tools/sdkmanager" --sdk_root="$ANDROID_HOME" \
-            platform-tools emulator "build-tools;35.0.0" "system-images;android-30;google_apis;arm64-v8a"
+            platform-tools emulator "build-tools;35.0.0" "system-images;android-35;google_apis;arm64-v8a"
           echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
           echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
@@ -100,7 +104,7 @@ jobs:
           grep -q 'Signer #1 certificate SHA-256 digest: 85be5ab10ed82b3ff1503aae9f5d99b3aadc5a5d9e4b833c342c2b45019a81c0' "$out/signature.txt"
           a() { adb -s emulator-5554 "$@"; }
           printf 'no\n' | avdmanager create avd --force --name todo-arm64 \
-            --package "system-images;android-30;google_apis;arm64-v8a" --device pixel_5
+            --package "system-images;android-35;google_apis;arm64-v8a" --device pixel_5
           emulator -version | tee "$out/emulator-version.txt"
           emulator -avd todo-arm64 -port 5554 -accel off -no-window -no-audio \
             -no-snapshot -no-boot-anim -gpu software -memory 2048 -cores 2 \
@@ -224,6 +228,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import os
+          import re
           from pathlib import Path
           root = Path(os.environ["RUNNER_TEMP"]) / "arm64-acceptance"
           if not root.is_dir():
@@ -232,16 +237,27 @@ jobs:
               (os.environ["RUNNER_TEMP"], "<runner-temp>"),
               (os.environ["HOME"], "<home>"),
           ]
+          redactions = [
+              (re.compile(r"(?i)\bBearer\s+(?!<redacted>)[A-Za-z0-9._~+/-]+=*"), "Bearer <redacted>"),
+              (re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b"), "<redacted-jwt>"),
+              (re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"), "<redacted-email>"),
+              (re.compile(r"\b[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}\b"), "<redacted-id>"),
+          ]
           for path in root.rglob("*"):
               if path.is_file() and path.suffix in {".txt", ".log", ".json", ".xml"}:
                   content = path.read_text(encoding="utf-8")
                   for source, target in replacements:
                       content = content.replace(source, target)
+                  for pattern, target in redactions:
+                      content = pattern.sub(target, content)
                   path.write_text(content, encoding="utf-8")
                   saved = path.read_text(encoding="utf-8")
-                  if any(source in saved for source, _ in replacements):
-                      raise SystemExit("Host path redaction verification failed.")
-          print("Evidence host-path redaction verified.")
+                  sensitive_patterns = [pattern for pattern, _ in redactions]
+                  if any(source in saved for source, _ in replacements) or any(
+                      pattern.search(saved) for pattern in sensitive_patterns
+                  ):
+                      raise SystemExit("Evidence privacy redaction verification failed.")
+          print("Evidence host-path and sensitive-identifier redaction verified.")
           PY
       - name: Preserve exact-APK ARM64 evidence
         if: always() && steps.sanitize.outcome == 'success'
