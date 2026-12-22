@@ -1,6 +1,6 @@
 """Fail closed unless SAST covered each tracked application source file."""
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import subprocess
 import sys
 
@@ -8,7 +8,19 @@ SCOPES = (
     "services/api/app/", "services/mcp/", "apps/web/src/", "apps/mobile/",
     "scripts/", "verification/",
 )
-EXTENSIONS = {".py", ".js", ".jsx", ".ts", ".tsx"}
+EXTENSIONS = {".py", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"}
+
+
+def explicit_sources(paths):
+    sources = set()
+    for path in paths:
+        posix = PurePosixPath(path)
+        if not path or "\\" in path or ":" in path or posix.is_absolute() or ".." in posix.parts:
+            raise ValueError(f"Invalid required source path: {path!r}")
+        sources.add(path)
+    if not sources:
+        raise ValueError("No required source paths were supplied")
+    return sources
 
 
 def expected_sources(paths):
@@ -59,17 +71,25 @@ def evaluate(report, expected):
 
 
 def main():
-    if len(sys.argv) != 2:
-        raise SystemExit("Usage: check_sast_coverage.py REPORT")
+    if len(sys.argv) < 2:
+        raise SystemExit("Usage: check_sast_coverage.py REPORT [REQUIRED_PATH ...]")
     try:
-        result = subprocess.run(
-            ["git", "ls-files", "-z", "--", *SCOPES],
-            check=True, stdout=subprocess.PIPE,
-        )
-        expected = expected_sources(result.stdout.decode("utf-8").split("\0"))
+        if len(sys.argv) > 2:
+            expected = explicit_sources(sys.argv[2:])
+            missing = sorted(path for path in expected if not Path(path).is_file())
+            if missing:
+                raise ValueError("Required source is missing: " + ", ".join(missing))
+            label = "required installed"
+        else:
+            result = subprocess.run(
+                ["git", "ls-files", "-z", "--", *SCOPES],
+                check=True, stdout=subprocess.PIPE,
+            )
+            expected = expected_sources(result.stdout.decode("utf-8").split("\0"))
+            label = "tracked application"
         report = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
         count, lower = evaluate(report, expected)
-        print(f"SAST covered {count} tracked application source files; {lower} lower-severity finding(s) need review.")
+        print(f"SAST covered {count} {label} source files; {lower} lower-severity finding(s) need review.")
     except (OSError, UnicodeError, ValueError, subprocess.SubprocessError) as error:
         raise SystemExit(f"SAST evidence failed: {error}") from None
 

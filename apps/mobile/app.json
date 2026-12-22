@@ -5,7 +5,15 @@
     "version": "1.0.0",
     "scheme": "todomvp",
     "orientation": "portrait",
-    "android": { "package": "com.todomvp.mobile" },
+    "android": {
+      "package": "com.todomvp.mobile",
+      "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
+    },
     "ios": { "bundleIdentifier": "com.todomvp.mobile" }
   }
 }

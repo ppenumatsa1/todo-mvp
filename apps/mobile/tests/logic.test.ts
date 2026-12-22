@@ -67,6 +67,20 @@ test("instants preserve explicit offsets and reject invalid date-times", () => {
   assert.throws(() => toInstant("2026-01-01T25:00Z"));
 });
 
+test("local DST gaps and overlaps are rejected, but explicit offsets work", () => {
+  const previous = process.env.TZ;
+  process.env.TZ = "America/New_York";
+  try {
+    assert.throws(() => toInstant("2026-03-08T02:30"), /does not exist/);
+    assert.throws(() => toInstant("2026-11-01T01:30"), /occurs twice/);
+    assert.equal(toInstant("2026-11-01T01:30-04:00"), "2026-11-01T01:30-04:00");
+    assert.equal(toInstant("2026-11-01T01:30-05:00"), "2026-11-01T01:30-05:00");
+    assert.equal(toInstant("2026-11-01T03:30"), "2026-11-01T08:30:00.000Z");
+  } finally {
+    if (previous === undefined) delete process.env.TZ;
+    else process.env.TZ = previous;
+  }
+});
 test("reminders deduplicate by task and instant for session, not just task", () => {
   const task = { id: "1", reminder_at: "2026-01-01T00:00:00Z" } as Task;
   const seen = new Set<string>();

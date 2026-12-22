@@ -68,3 +68,16 @@ jobs:
           semgrep scan --config p/security-audit --disable-nosem --metrics off \
             --json --output "$RUNNER_TEMP/semgrep.json" .
           python verification/check_sast_coverage.py "$RUNNER_TEMP/semgrep.json"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22.24.0'
+      - name: Install mobile dependencies and apply the compatibility script
+        working-directory: apps/mobile
+        run: npm ci
+      - name: Run SAST on installed mobile compatibility targets
+        run: |
+          mapfile -t targets < <(node apps/mobile/scripts/apply-compat.mjs --list)
+          test "${#targets[@]}" -gt 0
+          semgrep scan --config p/security-audit --disable-nosem --metrics off --no-git-ignore \
+            --json --output "$RUNNER_TEMP/semgrep-installed.json" "${targets[@]}"
+          python verification/check_sast_coverage.py "$RUNNER_TEMP/semgrep-installed.json" "${targets[@]}"

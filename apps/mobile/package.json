@@ -2,6 +2,9 @@
   "name": "todo-mobile",
   "version": "1.0.0",
   "private": true,
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "main": "node_modules/expo/AppEntry.js",
   "scripts": {
     "start": "expo start --dev-client",
@@ -9,9 +12,10 @@
     "build": "expo export --platform android --output-dir dist",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
-    "lint": "eslint App.tsx src tests",
-    "format:check": "prettier --check App.tsx src tests metro.config.js eslint.config.mjs app.json eas.json package.json tsconfig.json README.md",
-    "format": "prettier --write App.tsx src tests metro.config.js eslint.config.mjs app.json eas.json package.json tsconfig.json README.md",
+    "lint": "eslint App.tsx src tests scripts",
+    "postinstall": "node scripts/apply-compat.mjs",
+    "format:check": "prettier --check App.tsx src tests scripts metro.config.js eslint.config.mjs app.json eas.json package.json tsconfig.json README.md",
+    "format": "prettier --write App.tsx src tests scripts metro.config.js eslint.config.mjs app.json eas.json package.json tsconfig.json README.md",
     "ios": "expo run:ios"
   },
   "dependencies": {
@@ -27,9 +31,53 @@
     "@eslint/js": "9.31.0",
     "@types/react": "19.0.10",
     "eslint": "9.31.0",
+    "glob": "7.2.3",
     "prettier": "3.6.2",
     "tsx": "4.20.3",
     "typescript": "5.8.3",
     "typescript-eslint": "8.38.0"
+  },
+  "overrides": {
+    "expo-dev-launcher": {
+      "ajv": "8.18.0"
+    },
+    "@expo/config": {
+      "glob": "14.0.6"
+    },
+    "@expo/config-plugins": {
+      "glob": "14.0.6"
+    },
+    "@expo/fingerprint": {
+      "glob": "14.0.6",
+      "minimatch": "11.0.13"
+    },
+    "expo-modules-autolinking": {
+      "glob": "14.0.6"
+    },
+    "sucrase": {
+      "glob": "14.0.6"
+    },
+    "@typescript-eslint/typescript-estree": {
+      "minimatch": "11.0.13"
+    },
+    "xcode": {
+      "uuid": "11.1.1"
+    },
+    "metro": {
+      "image-size": "2.0.3"
+    },
+    "simple-plist": {
+      "plist": "5.0.1"
+    },
+    "@expo/cli": {
+      "tar": "8.0.2",
+      "glob": "14.0.6",
+      "minimatch": "11.0.13"
+    },
+    "@expo/metro-config": {
+      "postcss": "8.5.23",
+      "glob": "14.0.6",
+      "minimatch": "11.0.13"
+    }
   }
 }
