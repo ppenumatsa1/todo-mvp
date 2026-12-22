@@ -1,7 +1,7 @@
 # Acceptance matrix and results
 
 ## Run context
-- Profile: POC. Original application/release source: `0869680b539708e466f7b21463be318a7bd2dcbd`. Its server, web, infrastructure, script and contract files are identical to deployed revision `e545c15fd23d0c2d4363a603bcf47e2e0c9a7fd1`; documentation/CI follow-ups through `b3b7a7a8fcbfbceaacfb66a18583049dc68d686d` did not change those runtime files. Android replacement source is the isolated repair revision `ee86cb2cfd357299c66d3a691be6b422d3ea7065`, with separate verification below. Observed deployed image digests and private configuration remain outside Git.
+- Profile: POC. Original application/release source: `0869680b539708e466f7b21463be318a7bd2dcbd`. Its server, web, infrastructure, script and contract files are identical to baseline deployed revision `e545c15fd23d0c2d4363a603bcf47e2e0c9a7fd1`; documentation/CI follow-ups through `b3b7a7a8fcbfbceaacfb66a18583049dc68d686d` did not change those runtime files. Web and MCP retain that baseline; the API task-create repair is deployed from `a9b26f07b1d9022b5068ff9288b3493d70caa8f2`, as recorded below. Android replacement source is the isolated repair revision `ee86cb2cfd357299c66d3a691be6b422d3ea7065`, with separate verification below. Private configuration remains outside Git.
 - Environment: synthetic data; deployed configuration and private evidence kept outside Git.
 - Operator: authorized project owner; builder and verifier independence not claimed.
 - Implementation kickoff: 2026-12-22 10:04:57 CST (coordinator); implementation
@@ -38,10 +38,10 @@
 | A4 | Edit/complete/reopen/delete and reminder suppression. | partial | Edited the expendable timed Inbox fixture, completed it, found it through History/search/completed filtering, and reopened it. Notes, labels, priority and due time persisted. Deleted only that fixture after its native browser confirmation; it disappeared and active task count fell from seven to six. A completed Alice-owned fixture's reminder remained suppressed past its deadline plus polling tolerance. Deleted-task reminder suppression remains pending. |
 | A5 | Archive/unarchive/delete with all metadata preserved. | passed for stated Web coverage | Archiving the travel project hid its four active tasks from All tasks and preserved them with metadata in History. Restoring it returned those four tasks unchanged. Admin deleted the separate expendable project; its active and completed tasks both became Inbox items with notes, labels, priority, due/reminder and completion metadata preserved, independently refetched by Alice. |
 | A6 | MCP create to native edit to web completion and MCP read. | pending native authenticated execution | Bob's real Inspector/OBO API read now passes. The same-ID MCP-create/native-edit/Web-complete/MCP-read journey has not run. No responsive Web substitution for native editing. |
-| A7 | Cross-user access denial. | partial | Bob and Charlie each created/read their own synthetic project/task. Selecting Alice as explicit owner returned "Admin role required" with zero tasks/projects exposed; resetting owner restored each actor's own data. Direct-ID API/tool negatives remain pending. |
+| A7 | Cross-user access denial. | partial | Bob and Charlie each created/read their own synthetic project/task. Selecting Alice as explicit owner in Web returned "Admin role required" with zero tasks/projects exposed; resetting owner restored each actor's own data. Bob's real Inspector/OBO calls also rejected Alice-owner listing/creation, direct-ID project/task reads, empty task updates and cross-owner project association/move. Alice's protected rows/counts were unchanged. Charlie direct-ID/tool coverage and safe expendable-fixture delete denials remain pending. |
 | A8 | Explicit Admin cross-user management. | partial | Admin explicitly selected Alice, read existing records, created an expendable project/two tasks, completed one and edited the other. Admin then deleted that project; Alice independently refetched both preserved tasks now in Inbox, including unchanged completion metadata. Admin individual task deletion remains pending. |
 | A9 | Two IANA zones and actual foreground popup. | partial; Web passed | Deterministic timed fixture changes from Chicago Upcoming to Los Angeles Today, with the expected two-hour display difference. Date-only deadline stays unchanged. Same reminder displays 13:39 Chicago / 11:39 Los Angeles; actual Chicago popup is recorded under A3. Native coverage is pending startup repair. |
-| A10 | Restart, persistence, observability and candidate CI/provenance. | partial | Web reload and post-mutation refetch preserved the synthetic records. Deployed API health and authenticated MCP/OBO/API access passed. The exact repaired APK survived three stock-install cold launches under ARM translation, each for at least 72 seconds. Native ARM64/phone proof, final integrated candidate checks and deployed application telemetry remain pending. |
+| A10 | Restart, persistence, observability and candidate CI/provenance. | partial | Web reload and post-mutation refetch preserved the synthetic records. Deployed API health and authenticated MCP/OBO/API access passed. API repair revision `todo-mvp-api--0000001` is Healthy, active and serves 100% latest-revision traffic, with all saved non-image controls unchanged. The ten existing application/security checks passed on its source `a9b26f0`. The exact repaired APK survived three stock-install cold launches under ARM translation, each for at least 72 seconds. Native ARM64/phone proof, final acceptance and deployed application telemetry remain pending. |
 
 ## Verification coverage
 Functional, security, telemetry, structural and deployment results must be
@@ -66,6 +66,12 @@ subsequently passed all ten existing hosted checks:
 [CI](https://github.com/ppenumatsa1/todo-mvp/actions/runs/51168715652) and
 [candidate security](https://github.com/ppenumatsa1/todo-mvp/actions/runs/51168715107).
 That result predates the task-create API repair described below.
+The API repair source `a9b26f07b1d9022b5068ff9288b3493d70caa8f2` also passed
+all ten existing checks:
+[CI](https://github.com/ppenumatsa1/todo-mvp/actions/runs/51170658163) and
+[candidate security](https://github.com/ppenumatsa1/todo-mvp/actions/runs/51170657882).
+The separate ARM64 host diagnostic did not run: GitHub cancelled it without
+assigning a runner, not because an application test failed.
 
 | Category | Check | Result |
 | --- | --- | --- |
@@ -153,6 +159,12 @@ download-ready while the specifically requested native ARM64 check is unmet.
 An independent, bounded feasibility probe on a free standard GitHub ARM macOS
 runner uses only the official SDK/image; it adds no paid Azure resources and
 does not establish application acceptance merely by booting Android.
+The [first valid probe](https://github.com/ppenumatsa1/todo-mvp/actions/runs/51170645841)
+waited from 15:10:02 to 15:25:03 CST, then was cancelled with zero executed
+steps. GitHub reported that no hosted runner was acquired and identified
+macOS ARM64 capacity constraints. This measured 15-minute-1-second interval
+is runner waiting time, not build, boot, application execution or UAT.
+It establishes neither success nor failure of software emulation on an ARM host.
 Anonymous launch screenshots/video supplement the functional proof, not A6's
 authenticated cross-client lifecycle.
 
@@ -169,9 +181,27 @@ serialization. A regression failed before that repair and passed afterward
 against disposable PostgreSQL 17: all 14 required keys, six explicit nulls
 for omitted optional values, defaults, byte-identical same-request replay,
 one persisted task, and GET/POST equality. All ten API tests, format, lint
-and mypy passed locally. Integrated hosted checks, API redeployment and the
-real Inspector create/replay retest are still pending; MCP output validation
-has not been weakened.
+and mypy passed locally. All ten existing hosted application/security checks
+passed on `a9b26f0`. The exact committed API image passed local startup as
+non-root user 10001, was pushed to the existing registry, and was deployed by
+immutable digest:
+`sha256:ce0b9174df4fa2bd13b41b57832c4c3b6fbfff602f627919aa5831f49c75f0f0`.
+At 15:31:07 CST, `todo-mvp-api--0000001` was both latest and latest-ready,
+Healthy and active, serving 100% latest-revision traffic. Saved API identity,
+configuration, environment, resources and scale settings compared unchanged;
+PostgreSQL was Ready before deployment. Only the API image was rolled out;
+the broader infrastructure preview was not applied, Web/MCP were not rebuilt,
+and the private Bicep image parameter was updated to match.
+Real Bob Inspector/OBO retesting then passed. A fresh request in Bob's own
+synthetic project returned Success, valid against the output schema, with
+all 14 required keys, five omitted optional values explicitly null, normal
+priority, empty labels and completed false. The server recorded creation at
+15:36:58.147339 CST. Immediate replay with the same request ID and body returned
+the byte-identical result. List/search reconciled exactly one persisted task;
+direct GET equalled the create response, including timestamps and nulls.
+The old malformed receipt was neither replayed nor rewritten. MCP output
+validation has not been weakened; this is an authenticated deployed write
+and replay result, not an inference from endpoint health.
 
 ### Privacy-reviewed visual evidence
 
@@ -220,7 +250,8 @@ device/actor testing, evidence and final merge coordination. PR #1 remains draft
 | A5 Web archive/restore | Archived Brazil Vacation 2027 through its real confirmation. All tasks fell from six to the two unrelated active records; History showed all four archived travel tasks and the already-completed Admin fixture with metadata retained. Restoring the project returned the same four travel tasks; Personal and the other active fixture stayed unchanged. [Actual archived History screenshot](https://github.com/user-attachments/assets/c19d7f3e-fa6a-437e-9596-7d943f6e50fe). | passed for archive/restore |
 | A5 / A8 Admin project deletion and Alice refetch | In explicit Alice owner scope, Admin confirmed deletion of only Admin acceptance expendable. Project count fell from three to two. Alice independently refetched six active tasks: the edited active fixture now belonged to Inbox with notes/labels/priority/due/reminder intact. Alice History independently showed the completed fixture now in Inbox with its original notes/labels/high priority/date/reminder/completion time. Both other projects and all travel/Personal records remained intact. | passed for project deletion and metadata preservation |
 | Inspector/OBO, approximately 14:50-14:51 | The unchanged Inspector 0.17.2 Direct OAuth flow for Bob succeeded after adding the exact protected-resource HTTPS URL as a second identifier URI on the same existing MCP app. The original api:// URI, scopes, roles, grants, redirects, audience and v2 setting were preserved; no policy exception, new app, secret or domain was added. OAuth reported success, the session connected, 19 tools were listed, and list_projects returned Bob's one expected synthetic project through real MCP validation/OBO/API delegated access. No browser token extraction or facade/shim was used in this accepted flow. | passed for delegated connection and own-project read |
-| Live MCP create / API contract | Bob's new synthetic task persisted once, but strict MCP output validation rejected the API response because nullable fields were omitted. Same-request replay reproduced the same error without another task. The one-line ORM refresh repair and complete-response/replay regression passed all ten local API tests; real post-deployment retest remains pending. | defect reproduced; local repair verified |
+| Bob MCP authorization and owned operations | Real Inspector/OBO calls rejected Alice-owner project/task listings and creations with 403; Alice direct-ID project/task reads and empty task updates returned 404 without explicit owner and 403 with Alice owner. Creating a task in Alice's project or moving Bob's task into it returned 404. Alice's two projects/seven tasks and protected-row digest were unchanged. Bob's own task read/edit/complete/reopen, reminder set/clear, archive/restore visibility and reminder suppression, move to Inbox/back, project rename and selected filters passed. Reported interval estimates are not treated as measured durations. Foreign-fixture delete and Charlie tool coverage remain pending. | passed for stated Bob coverage |
+| Live MCP create / API contract | Bob's original synthetic task persisted once, but strict MCP output validation rejected omitted nullable fields; replay reproduced the error without duplication. After the ORM refresh repair, a fresh real Inspector/OBO create returned a schema-valid 14-key Task at server time 15:36:58.147339 CST. Exact same-request replay was byte-identical; list/search found one task and direct GET equalled the create result. Old malformed receipt was not reused or rewritten. | defect fixed; deployed create/replay verified |
 | Android diagnostic handoff | Embedded-Hermes fatal "Cannot find native module 'ExpoAsset'" was reproduced before UI/auth, with other required Expo modules missing from the native inventory. Reaching that original-app diagnostic required extracting its unchanged libraries inside a disposable emulator to bypass a separate translation/SoLoader issue; that diagnostic was not stock-install acceptance. The repaired release's separate unmodified stock-install results are recorded above. No phone stack trace is claimed. | original release defect identified; repaired translation launches passed |
 | Native ARM64 emulator feasibility | Official emulator 37.3.10 with an official ARM64 image rejects launch on this Intel x86_64 Windows host, including with acceleration disabled: "Avd's CPU Architecture 'arm64' is not supported by the QEMU2 emulator on x86_64 host. System image must match the host architecture." Stock ARM-translation installation is a separate context and cannot satisfy or be relabeled as native ARM64 system-image verification. Clean replacement build and correctly labeled stock-install proof continue independently. | native ARM64 execution unavailable on this host |
 | A1 Android install/startup | Original phone installation succeeded then immediately crashed, as reported by the owner. The clean, same-key v2 replacement passed exact-artifact stock installation and three sustained cold launches to anonymous Sign In under official API 35 ARM translation. Native ARM64 system-image and actual managed-phone sign-in remain unverified. | original failed; replacement partially verified |

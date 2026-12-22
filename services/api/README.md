@@ -15,6 +15,16 @@ allowlisted and have the API's `User` or `Admin` app role. `Admin` in the
 API app roles permits selecting another owner's object ID; ordinary users cannot.
 Token validation obtains signing keys only from the configured tenant's Microsoft
 endpoint. No development authentication bypass is provided.
+
+`GET /me` derives `is_admin` from that validated API principal. Standard users
+receive no user directory. Configure `ENTRA_USER_LABELS` privately as a JSON
+object mapping every existing allowlisted object ID to a distinct display name
+(the POC aliases are Alice, Bob, Charlie and Admin). Only Admins receive other
+users' names/IDs for the named-user picker; clients default to their own data
+and never expose raw owner-ID entry. The mapping grants no permissions and
+requires no Graph consent or database migration. Missing or invalid mapping
+returns an explicit 503 for Admin context rather than an ID-based fallback.
+
 For browser clients set `CORS_ALLOWED_ORIGINS` to a comma-separated list of exact
 origins such as `https://app.example.com`; no wildcard or credentials are allowed.
 It defaults to no cross-origin access. Browser preflight permits Authorization,
