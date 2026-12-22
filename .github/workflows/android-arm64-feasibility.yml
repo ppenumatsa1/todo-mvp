@@ -9,9 +9,46 @@ on:
 permissions:
   contents: read
 
+env:
+  APK_NAME: todo-mvp-startup-fixed-release-v3.apk
+  APK_SHA256: 34777459DF44BCC5C5B727FEDD66A05FE542F8FF39613B7C0B9A154982F1A3B5
+  APK_SIZE: "13082202"
+  STAGING_RELEASE_NAME: Android ARM64 acceptance staging (draft, not a release)
+
 jobs:
+  stage-exact-apk:
+    name: Retrieve exact signed APK from hidden draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Draft releases are visible only to tokens with push access, so this
+    # small download-only job is the only one that needs contents: write.
+    permissions:
+      contents: write
+    steps:
+      - name: Download and verify staged APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ids="$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq ".[] | select(.draft == true and .name == \"$STAGING_RELEASE_NAME\") | .assets[] | select(.name == \"$APK_NAME\") | .id")"
+          test "$(printf '%s\n' "$ids" | grep -c .)" = 1
+          mkdir -p input
+          gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$ids" > "input/$APK_NAME"
+          test "$(wc -c < "input/$APK_NAME" | tr -d ' ')" = "$APK_SIZE"
+          actual="$(sha256sum "input/$APK_NAME" | awk '{print toupper($1)}')"
+          echo "Staged APK SHA256: $actual"
+          test "$actual" = "$APK_SHA256"
+      - name: Hand verified APK to the ARM64 job
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: android-arm64-input-apk
+          path: input/${{ env.APK_NAME }}
+          if-no-files-found: error
+          retention-days: 1
+
   official-arm64-emulator:
-    name: ARM64 emulator feasibility, not application acceptance
+    name: ARM64 exact-APK launch on official emulator
+    needs: stage-exact-apk
     runs-on: macos-15
     timeout-minutes: 25
     defaults:
@@ -22,9 +59,15 @@ jobs:
         run: |
           uname -m
           test "$(uname -m)" = arm64
+      - name: Download verified exact APK
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: android-arm64-input-apk
+          path: ${{ runner.temp }}/apk
       - name: Install official Android SDK and ARM64 image
         run: |
-          export JAVA_HOME="$JAVA_HOME_17_arm64"
+          export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
+          echo "JAVA_HOME resolved: $JAVA_HOME"
           export ANDROID_HOME="$RUNNER_TEMP/todo-android-sdk"
           brew install --cask --quiet android-commandlinetools
           tools="$(brew --prefix)/share/android-commandlinetools/cmdline-tools/latest/bin"
@@ -33,46 +76,127 @@ jobs:
             platform-tools emulator "system-images;android-30;google_apis;arm64-v8a"
           echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
           echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
           echo "ANDROID_AVD_HOME=$RUNNER_TEMP/todo-android-avd" >> "$GITHUB_ENV"
           echo "$tools" >> "$GITHUB_PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
-      - name: Attempt standard ARM64 system-image boot without nested virtualization
+      - name: Boot standard ARM64 image and verify exact APK launch
         run: |
-          mkdir -p "$ANDROID_AVD_HOME"
+          set -euo pipefail
+          out="$RUNNER_TEMP/arm64-acceptance"
+          mkdir -p "$ANDROID_AVD_HOME" "$out"
+          pkg=com.todomvp.mobile
+          apk="$RUNNER_TEMP/apk/$APK_NAME"
+          a() { adb -s emulator-5554 "$@"; }
           printf 'no\n' | avdmanager create avd --force --name todo-arm64 \
             --package "system-images;android-30;google_apis;arm64-v8a" --device pixel_5
-          emulator -version
+          emulator -version | tee "$out/emulator-version.txt"
           emulator -avd todo-arm64 -port 5554 -accel off -no-window -no-audio \
             -no-snapshot -no-boot-anim -gpu software -memory 2048 -cores 2 \
-            > "$RUNNER_TEMP/android-arm64-emulator.log" 2>&1 &
+            > "$out/emulator.log" 2>&1 &
           emulator_pid=$!
-          trap 'status=$?; cat "$RUNNER_TEMP/android-arm64-emulator.log"; if kill -0 "$emulator_pid" 2>/dev/null; then kill "$emulator_pid"; fi; exit "$status"' EXIT
-          for attempt in $(seq 1 90); do
+          finish() {
+            status=$?
+            if kill -0 "$emulator_pid" 2>/dev/null; then kill "$emulator_pid"; fi
+            tail -n 60 "$out/emulator.log"
+            sed -i '' "s#$HOME#<home>#g; s#$RUNNER_TEMP#<runner-temp>#g" "$out"/*.txt "$out"/*.log "$out"/*.json 2>/dev/null || true
+            exit "$status"
+          }
+          trap finish EXIT
+          booted=0
+          for attempt in $(seq 1 60); do
             if ! kill -0 "$emulator_pid" 2>/dev/null; then
               echo "::error::Official ARM64 emulator exited before Android completed boot."
               exit 1
             fi
-            if boot="$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null)"; then
-              if [ "$(printf '%s' "$boot" | tr -d '\r')" = 1 ]; then
-                adb -s emulator-5554 shell getprop ro.build.fingerprint
-                abi="$(adb -s emulator-5554 shell getprop ro.product.cpu.abi | tr -d '\r')"
-                echo "Guest ABI: $abi"
-                test "$abi" = arm64-v8a
-                echo "ARM64 host/image boot passed; no APK acceptance was performed."
-                exit 0
-              fi
+            if boot="$(a shell getprop sys.boot_completed 2>/dev/null)" && [ "$(printf '%s' "$boot" | tr -d '\r')" = 1 ]; then
+              booted=1
+              break
             fi
-            echo "Waiting for ARM64 Android boot ($attempt/90)."
+            echo "Waiting for ARM64 Android boot ($attempt/60)."
             sleep 10
           done
-          echo "::error::ARM64 Android boot did not complete within the bounded probe."
-          exit 1
-      - name: Preserve official emulator diagnostics
+          test "$booted" = 1 || { echo "::error::ARM64 Android boot did not complete within the bounded probe."; exit 1; }
+          a shell getprop ro.build.fingerprint | tee "$out/fingerprint.txt"
+          a shell getprop ro.product.cpu.abilist | tee "$out/abilist.txt"
+          a shell getprop ro.dalvik.vm.native.bridge | tee "$out/native-bridge.txt"
+          abi="$(a shell getprop ro.product.cpu.abi | tr -d '\r')"
+          echo "Guest ABI: $abi"
+          test "$abi" = arm64-v8a
+          echo "ARM64 host/image boot passed; installing the exact signed APK."
+          a shell input keyevent 82 || true
+          a install --no-streaming "$apk" | tee "$out/install.txt"
+          grep -q Success "$out/install.txt"
+          a shell dumpsys package "$pkg" > "$out/package.txt"
+          grep -q 'primaryCpuAbi=arm64-v8a' "$out/package.txt"
+          grep -q 'versionCode=3 minSdk=24 targetSdk=35' "$out/package.txt"
+          installed="$(a shell pm path "$pkg" | tr -d '\r' | sed 's/^package://')"
+          installed_hash="$(a shell sha256sum "$installed" | awk '{print toupper($1)}')"
+          echo "Installed APK SHA256: $installed_hash"
+          test "$installed_hash" = "$APK_SHA256"
+          cat > "$RUNNER_TEMP/check_ui.py" <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          nodes = list(ET.parse(sys.argv[1]).getroot().iter("node"))
+          text = any(n.get("text") == "Sign in with your organization account." for n in nodes)
+          button = any(
+              n.get("class") == "android.widget.Button"
+              and (n.get("content-desc") or "").lower() == "sign in"
+              and n.get("enabled") == "true" and n.get("clickable") == "true"
+              for n in nodes
+          )
+          sys.exit(0 if text and button else 1)
+          PY
+          a logcat -c
+          check_ui() {
+            a shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || return 1
+            a pull /sdcard/ui.xml "$out/$1.xml" > /dev/null 2>&1 || return 1
+            python3 "$RUNNER_TEMP/check_ui.py" "$out/$1.xml"
+          }
+          record_pid=""
+          for n in 1 2 3; do
+            a shell am force-stop "$pkg"
+            test -z "$(a shell pidof "$pkg" | tr -d '\r')"
+            if [ "$n" = 3 ]; then
+              a shell screenrecord --time-limit 45 --size 540x1110 /sdcard/launch.mp4 > /dev/null 2>&1 &
+              record_pid=$!
+              sleep 2
+            fi
+            a shell am start -n "$pkg/.MainActivity" | tee "$out/cold-$n-start.txt"
+            rendered=0
+            for attempt in $(seq 1 30); do
+              if check_ui "cold-$n-initial"; then rendered=1; break; fi
+              sleep 5
+            done
+            test "$rendered" = 1 || { echo "::error::Anonymous sign-in UI not rendered on cold launch $n."; exit 1; }
+            first_pid="$(a shell pidof "$pkg" | tr -d '\r')"
+            test -n "$first_pid"
+            a shell screencap -p /sdcard/shot.png && a pull /sdcard/shot.png "$out/cold-$n-initial.png" > /dev/null
+            sleep 30
+            second_pid="$(a shell pidof "$pkg" | tr -d '\r')"
+            test "$first_pid" = "$second_pid"
+            check_ui "cold-$n-sustained"
+            a shell dumpsys activity activities | grep -E 'ResumedActivity' > "$out/cold-$n-foreground.txt"
+            grep -q 'com.todomvp.mobile/.MainActivity' "$out/cold-$n-foreground.txt"
+            a shell screencap -p /sdcard/shot.png && a pull /sdcard/shot.png "$out/cold-$n-sustained.png" > /dev/null
+            echo "Cold launch $n: PID $second_pid survived and enabled sign-in remained rendered." | tee -a "$out/summary.txt"
+          done
+          if [ -n "$record_pid" ]; then wait "$record_pid" || true; fi
+          a pull /sdcard/launch.mp4 "$out/anonymous-cold-launch.mp4" > /dev/null 2>&1 || echo "Screen recording unavailable on this software-emulated host." | tee -a "$out/summary.txt"
+          a logcat -d -v threadtime > "$out/logcat.txt"
+          a logcat -b crash -d -v threadtime > "$out/crash-buffer.txt"
+          if grep -E 'FATAL EXCEPTION|Fatal signal| E ReactNativeJS:' "$out/logcat.txt" "$out/crash-buffer.txt"; then
+            echo "::error::Fatal native/JavaScript error appeared during exact-APK acceptance."
+            exit 1
+          fi
+          printf '{"apkSha256":"%s","installedSha256":"%s","guestAbi":"%s","coldLaunches":3,"minimumSurvivalSecondsAfterRender":30}\n' \
+            "$APK_SHA256" "$installed_hash" "$abi" > "$out/acceptance.json"
+          echo "Exact signed APK passed standard ARM64 anonymous cold-launch acceptance; no authenticated phone UAT is claimed."
+      - name: Preserve exact-APK ARM64 evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: android-arm64-host-feasibility
-          path: ${{ runner.temp }}/android-arm64-emulator.log
+          name: android-arm64-exact-apk-acceptance
+          path: ${{ runner.temp }}/arm64-acceptance
           if-no-files-found: warn
           retention-days: 7
