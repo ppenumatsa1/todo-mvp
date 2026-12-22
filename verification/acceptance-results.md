@@ -1,17 +1,19 @@
 # Acceptance matrix and results
 
 ## Run context
-- Profile: POC; candidate source revision for the recorded local checks and release APK: `0869680b539708e466f7b21463be318a7bd2dcbd`. Later commits change documentation and repository attributes only. Its server, web, infrastructure, script and contract files are identical to `e545c15fd23d0c2d4363a603bcf47e2e0c9a7fd1`, the revision the coordinator built and deployed. Observed deployed image digests are recorded by the coordinator outside Git and are unverified here.
+- Profile: POC; candidate source revision for the recorded local checks and release APK: `0869680b539708e466f7b21463be318a7bd2dcbd`. Later commits change only documentation, repository attributes and the CI runner and Semgrep invocation; application, infrastructure and dependency files are unchanged. Its server, web, infrastructure, script and contract files are identical to `e545c15fd23d0c2d4363a603bcf47e2e0c9a7fd1`, the revision the coordinator built and deployed. Observed deployed image digests are recorded by the coordinator outside Git and are unverified here.
 - Environment: synthetic data; deployed configuration and private evidence kept outside Git.
 - Operator: authorized project owner; builder and verifier independence not claimed.
 - Start: 2026-12-22 10:05:27 -06:00. Initial native trust wait: approximately
-  10:06-10:22 -06:00. Through 12:45 CST the elapsed wall time was approximately
-  160 minutes, including implementation, verification and coordination.
+  10:06-10:22 -06:00. Through 12:58 CST the elapsed wall time was approximately
+  170 minutes, including implementation, verification and coordination.
   Active and coordination time were not separately measured; end time is pending.
   Observed bottlenecks: the native Android route (Windows path-length failures
   in a deep checkout, then a 12-minute release build from a short path), mobile
-  dependency advisories that needed compatibility adaptations, and a Key Vault
-  policy conflict found during provisioning.
+  dependency advisories that needed compatibility adaptations, a Key Vault
+  policy conflict found during provisioning, and two hosted-CI failures that
+  local runs could not show (a runner image without the pinned Python build and
+  a Semgrep pip dependency incompatibility).
 
 ## Requirement and case matrix
 | Case | Expected result | Result | Observation / evidence |
@@ -37,9 +39,9 @@ effects and evidence without tokens, private mappings, screenshots or task data.
 There is no AI/model evaluation in this application.
 
 Local results for candidate source commit `0869680b539708e466f7b21463be318a7bd2dcbd`
-are below; later commits change documentation and repository attributes only.
-They are local and synthetic, not live acceptance, and no pull-request CI run
-is recorded here.
+and hosted results for pull-request head `dd97379a443f27ea45ddec32135a80c9007166b3`
+are below. Later commits change documentation only. They are synthetic and not
+live acceptance.
 
 | Category | Check | Result |
 | --- | --- | --- |
@@ -51,6 +53,8 @@ is recorded here.
 | Security | Gitleaks 8.30.1 on staged files | passed, no findings |
 | Security | OSV-Scanner 2.7.1 over six dependency inventories (mobile 692, web 321, API 36 runtime and 49 development, MCP 34 runtime and 45 development packages) evaluated with the pinned gate | passed, no findings |
 | Security | Semgrep 1.99.0 `p/security-audit` over 28 tracked application source files and the six adapted installed dependency files | passed, no findings |
+| Functional | Hosted `CI` workflow on the pull-request head: API against a PostgreSQL service, MCP, web and mobile clients, three image builds, preflight, Bicep lint and structure validation | passed |
+| Security | Hosted `Candidate security` workflow on the same head: Gitleaks, OSV-Scanner over six inventories and Semgrep, with the coverage evaluators including the six installed adapted files | passed |
 | Security | CodeQL | unverified: default setup has no languages and GitHub rejected language selection while the default branch has no source |
 | Security | Dependabot security updates, secret scanning and push protection | enabled in repository settings (read back); no finding exercised them |
 | Structural | Pinned POC project-compliance validator | passed (structure only) |
@@ -82,8 +86,8 @@ candidate above.
 ## Summary and gaps
 All live acceptance remains unverified. Coordinator owns real deployment,
 device/actor testing, evidence and final merge coordination. Known gaps:
-- No pull-request CI result is recorded. CodeQL has no configured language and
-  cannot be configured until the default branch contains source.
+- CodeQL has no configured language and cannot be configured until the default
+  branch contains source, so its coverage of the candidate is unverified.
 - Real Entra sign-in, the on-behalf-of exchange, the MCP Inspector connection
   and device execution are untested here. The confirmation header and request
   ID are caller assertions, not proof of human intent.
