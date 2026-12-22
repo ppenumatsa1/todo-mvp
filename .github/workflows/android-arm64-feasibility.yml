@@ -1,0 +1,75 @@
+name: Android ARM64 host feasibility
+
+on:
+  push:
+    branches: [feat/phase-one-todo-mvp]
+    paths: [.github/workflows/android-arm64-feasibility.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  official-arm64-emulator:
+    name: ARM64 emulator feasibility, not application acceptance
+    runs-on: macos-15
+    timeout-minutes: 25
+    env:
+      ANDROID_HOME: ${{ runner.temp }}/todo-android-sdk
+      ANDROID_AVD_HOME: ${{ runner.temp }}/todo-android-avd
+    steps:
+      - name: Require matching native ARM64 host
+        run: |
+          uname -m
+          test "$(uname -m)" = arm64
+      - name: Install official Android SDK and ARM64 image
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_arm64"
+          brew install --cask --quiet android-commandlinetools
+          tools="$(brew --prefix)/share/android-commandlinetools/cmdline-tools/latest/bin"
+          printf 'y\n%.0s' {1..100} | "$tools/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses > "$RUNNER_TEMP/android-licenses.log"
+          "$tools/sdkmanager" --sdk_root="$ANDROID_HOME" \
+            platform-tools emulator "system-images;android-30;google_apis;arm64-v8a"
+          echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+          echo "$tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+      - name: Attempt standard ARM64 system-image boot without nested virtualization
+        run: |
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | avdmanager create avd --force --name todo-arm64 \
+            --package "system-images;android-30;google_apis;arm64-v8a" --device pixel_5
+          emulator -version
+          emulator -avd todo-arm64 -port 5554 -accel off -no-window -no-audio \
+            -no-snapshot -no-boot-anim -gpu software -memory 2048 -cores 2 \
+            > "$RUNNER_TEMP/android-arm64-emulator.log" 2>&1 &
+          emulator_pid=$!
+          trap 'status=$?; cat "$RUNNER_TEMP/android-arm64-emulator.log"; if kill -0 "$emulator_pid" 2>/dev/null; then kill "$emulator_pid"; fi; exit "$status"' EXIT
+          for attempt in $(seq 1 90); do
+            if ! kill -0 "$emulator_pid" 2>/dev/null; then
+              echo "::error::Official ARM64 emulator exited before Android completed boot."
+              exit 1
+            fi
+            if boot="$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null)"; then
+              if [ "$(printf '%s' "$boot" | tr -d '\r')" = 1 ]; then
+                adb -s emulator-5554 shell getprop ro.build.fingerprint
+                abi="$(adb -s emulator-5554 shell getprop ro.product.cpu.abi | tr -d '\r')"
+                echo "Guest ABI: $abi"
+                test "$abi" = arm64-v8a
+                echo "ARM64 host/image boot passed; no APK acceptance was performed."
+                exit 0
+              fi
+            fi
+            echo "Waiting for ARM64 Android boot ($attempt/90)."
+            sleep 10
+          done
+          echo "::error::ARM64 Android boot did not complete within the bounded probe."
+          exit 1
+      - name: Preserve official emulator diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: android-arm64-host-feasibility
+          path: ${{ runner.temp }}/android-arm64-emulator.log
+          if-no-files-found: warn
+          retention-days: 7
