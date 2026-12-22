@@ -5,6 +5,9 @@
     "version": "1.0.0",
     "scheme": "todomvp",
     "orientation": "portrait",
+    "plugins": [
+      ["expo-build-properties", { "android": { "useLegacyPackaging": true } }]
+    ],
     "android": {
       "package": "com.todomvp.mobile",
       "versionCode": 2,
