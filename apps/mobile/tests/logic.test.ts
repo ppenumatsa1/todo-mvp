@@ -4,6 +4,7 @@ import type { Task } from "../../../contracts/types";
 import {
   eligibleReminders,
   newReminders,
+  preferredSignInBrowser,
   toInstant,
   validDateOnly,
   validTenantId,
@@ -15,6 +16,19 @@ test("date-only validation does not shift dates or admit impossible days", () =>
   assert.equal(validDateOnly("2025-02-29"), false);
   assert.equal(validDateOnly("2025-13-01"), false);
   assert.equal(validDateOnly("2025-1-01"), false);
+});
+
+test("sign-in prefers Chrome or Edge over an unsupported default browser", () => {
+  assert.equal(
+    preferredSignInBrowser(["com.brave.browser", "com.android.chrome"]),
+    "com.android.chrome",
+  );
+  assert.equal(
+    preferredSignInBrowser(["com.brave.browser", "com.microsoft.emmx"]),
+    "com.microsoft.emmx",
+  );
+  assert.equal(preferredSignInBrowser(["com.brave.browser"]), undefined);
+  assert.equal(preferredSignInBrowser([]), undefined);
 });
 
 test("single-tenant authority requires an explicit tenant UUID", () => {

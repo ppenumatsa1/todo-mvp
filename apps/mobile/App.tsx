@@ -37,6 +37,7 @@ import {
 import {
   eligibleReminders,
   newReminders,
+  preferredSignInBrowser,
   timezone,
   toInstant,
   validDateOnly,
@@ -221,7 +222,17 @@ export default function App() {
     setAuthBusy(true);
     setError("");
     try {
-      const result = await promptAsync();
+      let browserPackage: string | undefined;
+      if (Platform.OS === "android") {
+        try {
+          const browsers =
+            await WebBrowser.getCustomTabsSupportingBrowsersAsync();
+          browserPackage = preferredSignInBrowser(browsers.browserPackages);
+        } catch {
+          browserPackage = undefined;
+        }
+      }
+      const result = await promptAsync({ browserPackage });
       if (result.type === "success") {
         if (!request.codeVerifier) throw new Error("PKCE verifier missing.");
         const response = await AuthSession.exchangeCodeAsync(

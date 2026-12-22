@@ -6,6 +6,16 @@ export function validTenantId(value: string): boolean {
   );
 }
 
+const signInBrowsers = ["com.android.chrome", "com.microsoft.emmx"];
+
+// Some third-party default browsers (for example Brave) do not hand the
+// custom-scheme redirect back to the app after MFA, leaving the login page stuck.
+export function preferredSignInBrowser(
+  installed: readonly string[],
+): string | undefined {
+  return signInBrowsers.find((name) => installed.includes(name));
+}
+
 export function validDateOnly(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const [year, month, day] = value.split("-").map(Number);
