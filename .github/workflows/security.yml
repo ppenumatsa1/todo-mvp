@@ -11,6 +11,8 @@ permissions:
 jobs:
   source-scans:
     runs-on: ubuntu-24.04
+    env:
+      SEMGREP_IMAGE: semgrep/semgrep@sha256:ae27024c16f7848cdbfd49c24ed0b78b13f13b85fcd7b87c679aaa8b0c0dce98 # 1.99.0
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -64,9 +66,10 @@ jobs:
             "$RUNNER_TEMP/security_gate.py" "$RUNNER_TEMP/osv.json" "$result"
       - name: Run SAST on candidate source
         run: |
-          python -m pip install 'semgrep==1.99.0'
-          semgrep scan --config p/security-audit --disable-nosem --metrics off \
-            --json --output "$RUNNER_TEMP/semgrep.json" .
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            -v "$GITHUB_WORKSPACE:/src" -v "$RUNNER_TEMP:/out" -w /src "$SEMGREP_IMAGE" \
+            semgrep scan --config p/security-audit --disable-nosem --metrics off \
+            --json --output /out/semgrep.json .
           python verification/check_sast_coverage.py "$RUNNER_TEMP/semgrep.json"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
@@ -78,6 +81,8 @@ jobs:
         run: |
           mapfile -t targets < <(node apps/mobile/scripts/apply-compat.mjs --list)
           test "${#targets[@]}" -gt 0
-          semgrep scan --config p/security-audit --disable-nosem --metrics off --no-git-ignore \
-            --json --output "$RUNNER_TEMP/semgrep-installed.json" "${targets[@]}"
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            -v "$GITHUB_WORKSPACE:/src" -v "$RUNNER_TEMP:/out" -w /src "$SEMGREP_IMAGE" \
+            semgrep scan --config p/security-audit --disable-nosem --metrics off --no-git-ignore \
+            --json --output /out/semgrep-installed.json "${targets[@]}"
           python verification/check_sast_coverage.py "$RUNNER_TEMP/semgrep-installed.json" "${targets[@]}"
