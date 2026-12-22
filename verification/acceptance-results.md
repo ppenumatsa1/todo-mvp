@@ -1,5 +1,38 @@
 # Acceptance matrix and results
 
+## POC closeout scope, approved 2026-12-22
+
+The owner explicitly approved the following POC boundary at 17:35 CST:
+
+- Native ARM64 emulator execution is not required for POC acceptance. The
+  exact v4 physical-device result below is accepted; the failed emulator
+  infrastructure test is retained as a failure, not converted to a pass.
+  The ARM64 diagnostic is now manual-only and is not a POC merge check.
+  The existing application CI and candidate-security workflows are unchanged.
+- A6, the same-task cross-client journey, and its end-to-end video are deferred
+  to Prototype. They are not POC merge requirements.
+- Remaining Android foreground-reminder and two-zone behavior, the Admin
+  named-owner selector, and criterion-mapped screenshots remain in scope.
+  Previously passed Web/MCP scenarios are reused rather than rerun for media.
+- Marking PR #1 ready and merging is authorized once remaining in-scope
+  acceptance and applicable checks pass, without another merge confirmation.
+  Configure and verify the existing CodeQL default setup on `main` afterward.
+  No PR assessment or `agent-blueprints` changes are authorized.
+
+**Current closeout state: pending the remaining functional observations, not
+pending merge permission.** The owner reported signing in as Alice and
+functional use of the exact signed TaskHarbor v4 APK on the physical phone.
+That is accepted owner-reported device verification, not instrumented phone
+logcat or proof of every reminder/time-zone scenario.
+
+At 17:40:33 CST, a bounded inspection independently reverified the installed
+v4 hash and its enabled anonymous Sign In UI in the existing API 35 x86_64
+emulator with official ARM translation. It had no authenticated actor session.
+Therefore that inspection does not pass native reminders, two-zone behavior
+or authenticated task operations. The exact v4 screenshot is linked below;
+credential/MFA entry remains a human step, with no browser-token extraction,
+phone Developer Options, USB debugging or compliance changes.
+
 ## Run context
 - Profile: POC. Original application/release source: `0869680b539708e466f7b21463be318a7bd2dcbd`. Its server, web, infrastructure, script and contract files are identical to baseline deployed revision `e545c15fd23d0c2d4363a603bcf47e2e0c9a7fd1`; later documentation/CI changes did not change those original runtime files. The task-create repair is deployed from `a9b26f0`; the role-aware API `/me` context is deployed from `36456c6`; TaskHarbor Web is deployed from `ddbeb7d`. Android v4 source and exact-artifact evidence are recorded below. Private configuration remains outside Git.
 - Environment: synthetic data; deployed configuration and private evidence kept outside Git.
@@ -20,7 +53,7 @@
   a Semgrep pip dependency incompatibility).
 - Live acceptance resumed at the owner's request on 2026-12-22 at 13:26 CST.
   Order: Web sign-in and Alice workflow; Android sign-in/reminders; Inspector
-  OAuth/OBO and the same-ID cross-client journey; Bob/Charlie isolation and
+  OAuth/OBO and the   same-ID cross-client journey; Bob/Charlie isolation and
   explicit Admin operations; archive/project deletion; persistence and final
   checks. Reuse existing synthetic records after inspection rather than
   recreating or deleting them blindly. Live acceptance is not complete.
@@ -32,16 +65,16 @@
 ## Requirement and case matrix
 | Case | Expected result | Result | Observation / evidence |
 | --- | --- | --- | --- |
-| A1 | Real delegated sign-in and token denial. | partial; original Android startup failed | Alice, Bob, Charlie and Admin signed in through separate Edge profiles. Bob completed real Inspector OAuth/OBO and an API-backed own-project read. Missing/invalid bearer denials passed for API and MCP. Exact signed v4 reaches the anonymous TaskHarbor sign-in screen in three API 35 ARM-translation cold launches. A fresh anonymous Sign In tap opened Chrome; cancellation returned to the app. No v4 credentials, MFA, callback, authenticated phone session, or native ARM64 launch is claimed. |
+| A1 | Real delegated sign-in and token denial. | passed for stated Web/MCP coverage and owner-reported v4 phone verification | Alice, Bob, Charlie and Admin signed in through separate Edge profiles. Bob completed real Inspector OAuth/OBO and an API-backed own-project read. Missing/invalid bearer denials passed for API and MCP. The owner successfully signed in as Alice and functionally used the exact signed v4 APK on the physical phone through Chrome. Three separately recorded API 35 ARM-translation cold launches reached enabled Sign In. No instrumented phone logcat or native ARM64 system-image result is claimed. |
 | A2 | Project/task data and date views. | passed for Web coverage | Alice created two projects and five synthetic tasks with notes, priorities, labels and date-only/undated deadlines. Today returned the two due-today tasks plus the overdue task; Upcoming returned tomorrow's task. Text, priority, label, date and project filters passed after awaiting loaded results. Reload preserved the data; a separate timed Inbox fixture also passed. Renamed the travel project to Brazil Vacation 2027; all four remaining travel tasks displayed the new name and the moved Personal task stayed unchanged. |
-| A3 | Web and native foreground reminders and task move. | partial; native blocked | Actual Web popup first observed 19.478 seconds after its two-minute target, within the predeclared 20-second tolerance. Move to the second project retained one task and five total records. No repeated popup during the 18-second observation after dismissal. Native reminder cannot run until startup is fixed. |
+| A3 | Web and native foreground reminders and task move. | partial; native authenticated observation pending | Actual Web popup first observed 19.478 seconds after its two-minute target, within the predeclared 20-second tolerance. Move to the second project retained one task and five total records. No repeated popup during the 18-second observation after dismissal. Startup is repaired and physical sign-in is accepted; the available emulator is signed out, so its native reminder/move is not yet observed. |
 | A4 | Edit/complete/reopen/delete and reminder suppression. | partial; Web lifecycle passed | Edited, completed, found, reopened and deleted only expendable Inbox fixtures; metadata persisted. Completed-task reminder suppression passed. Deleted-reminder suppression was observed with a same-time positive control: the control popup appeared within the declared tolerance, while no popup for the deleted task appeared through 53 seconds after its deadline. There was one explicit 10.3-second observation gap; no reminder-check error appeared. |
 | A5 | Archive/unarchive/delete with all metadata preserved. | passed for stated Web coverage | Archiving the travel project hid its four active tasks from All tasks and preserved them with metadata in History. Restoring it returned those four tasks unchanged. Admin deleted the separate expendable project; its active and completed tasks both became Inbox items with notes, labels, priority, due/reminder and completion metadata preserved, independently refetched by Alice. |
 | A6 | MCP create to native edit to web completion and MCP read. | deferred to prototype by owner | The end-to-end cross-client lifecycle was not run and is not a current release-acceptance blocker. Track it for the prototype; the anonymous Android launch video does not prove A6. |
 | A7 | Cross-user access denial. | passed for tested service and Web cases | Bob and Charlie saw only their own scope by default; foreign selection in Web was denied. Real MCP calls rejected foreign listing and direct-ID read/update/delete attempts: no-owner requests returned 404 and explicit foreign-owner requests returned 403 where applicable. Alice's protected rows/counts remained unchanged. |
 | A8 | Explicit Admin cross-user management. | passed for tested project and individual operations | Admin selected Alice, read existing records, created an expendable project/two tasks, completed one and edited the other. Deleting the project preserved both tasks and their metadata in Inbox. Separate individual deletion of an expendable Alice task returned success and subsequent GET returned 404; original protected Alice records were unchanged. |
-| A9 | Two IANA zones and actual foreground popup. | partial; Web passed | Deterministic timed fixture changes from Chicago Upcoming to Los Angeles Today, with the expected two-hour display difference. Date-only deadline stays unchanged. Same reminder displays 13:39 Chicago / 11:39 Los Angeles; actual Chicago popup is recorded under A3. Native coverage is pending startup repair. |
-| A10 | Restart, persistence, observability and candidate CI/provenance. | partial | API revisions `0000001` (create-contract repair) and `0000002` (role-aware `/me`) are Healthy; the latter preserves existing identity, auth, network, resource, scale and environment controls apart from the image and private display-name setting. TaskHarbor Web revision `0000001` is latest/ready and serves the expected build. The exact signed v4 APK cold-started three times under official API 35 ARM translation, each surviving at least 72 seconds with the same foreground process and enabled Sign In. Native ARM64 execution is queued in hosted CI; actual authenticated phone acceptance and application crash telemetry remain unverified. |
+| A9 | Two IANA zones and actual foreground popup. | partial; Web passed | Deterministic timed fixture changes from Chicago Upcoming to Los Angeles Today, with the expected two-hour display difference. Date-only deadline stays unchanged. Same reminder displays 13:39 Chicago / 11:39 Los Angeles; actual Chicago popup is recorded under A3. Native two-zone observation requires an authenticated test session and remains pending. |
+| A10 | Restart, persistence, observability and candidate CI/provenance. | partial; remaining acceptance and post-merge CodeQL pending | API revisions `0000001` (create-contract repair) and `0000002` (role-aware `/me`) are Healthy; the latter preserves existing identity, auth, network, resource, scale and environment controls apart from the image and private display-name setting. TaskHarbor Web revision `0000001` is latest/ready. Exact v4 passed three translated cold starts and owner-reported physical use. Native ARM64 execution failed during AVD setup and is explicitly waived for POC; no application result is inferred. All ten ordinary application/security checks passed on `3d9bb76`. Application-exported telemetry remains a documented gap; CodeQL is to be verified on `main` after merge. |
 
 ## Verification coverage
 Functional, security, telemetry, structural and deployment results must be
@@ -121,7 +154,7 @@ advisories found by the first OSV scan; the Semgrep finding from the first scan
 was remediated in the web nginx configuration. These results apply only to the
 candidate above.
 
-### Repaired Android release, native ARM64 proof still outstanding
+### Repaired Android v2 (historical verification boundary)
 
 The clean replacement release was built from
 `ee86cb2cfd357299c66d3a691be6b422d3ea7065`, versionCode 2, using the original
@@ -154,8 +187,10 @@ all six inventories, Gitleaks and source/adapted-file SAST, with no findings.
 Scanned adapted-file hashes matched the actual clean build.
 
 **This is official ARM-translation evidence, not native ARM64 system-image
-verification or actual phone acceptance.** The replacement is not marked
-download-ready while the specifically requested native ARM64 check is unmet.
+verification or actual phone acceptance.** At this historical v2 checkpoint,
+the replacement was not marked download-ready while the then-requested native
+ARM64 check was unmet. The final v4 physical-device result and approved POC
+exception supersede that release boundary; the original observation is retained.
 An independent, bounded feasibility probe on a free standard GitHub ARM macOS
 runner uses only the official SDK/image; it adds no paid Azure resources and
 does not establish application acceptance merely by booting Android.
@@ -175,11 +210,13 @@ The final exact signed v4 APK is `13,082,202` bytes, SHA-256
 package `com.todomvp.mobile`, versionCode 4, ARM64-only, target SDK 35, and
 signed with the existing approved certificate. It was built from clean
 committed source `2201d726f4b374bada827a09b3f61b6456ebd7bb`; the immutable
-APK is retained outside Git. Three fresh-install cold starts on the official
+APK is retained outside Git. Its unchanged transfer-source hash was rechecked
+at 17:42 CST on 2026-12-22. Three fresh-install cold starts on the official
 Android 15/API 35 x86_64 image with ARM translation each rendered the anonymous
 TaskHarbor sign-in UI and retained the same foreground process for at least 72
-seconds. This is translated ARM execution, not a native ARM64 image or
-authenticated phone acceptance.
+seconds. This is translated ARM execution, not a native ARM64 image. Separately,
+the owner reports successful Alice sign-in and functional use on the physical
+phone and explicitly accepts that exact-v4 verification for POC.
 
 An unedited 12.9206-second, 540x1110 emulator recording shows HOME, cold launch,
 and sustained anonymous sign-in UI. The owner-free sign-in tap opened Chrome;
@@ -187,8 +224,9 @@ cancel/back returned to the app with Sign In enabled. This verifies browser
 launch and cancellation only, not credentials, MFA, callback, or the cause of
 the earlier Brave return failure. Six fresh/sustained cold-launch screenshots,
 logcat, crash buffer and machine-readable proof are retained with the APK
-outside the repository; the video and screenshot links will be added to the
-existing evidence table after the complete reviewable media set is prepared.
+outside the repository. The final v4 anonymous screenshot is linked in the
+existing evidence table. A6's cross-client recording is deferred to Prototype;
+no anonymous recording substitutes for that workflow.
 
 The role-aware API source `36456c6` is deployed as healthy revision
 `todo-mvp-api--0000002`; its image changed alongside the private display-name
@@ -205,10 +243,15 @@ The exact APK was independently downloaded from its hidden draft staging asset
 and verified by size/hash before native testing. Run
 [51193923236](https://github.com/ppenumatsa1/todo-mvp/actions/runs/51193923236)
 verified the staged APK, but its ARM64 job was cancelled after 15m 1s without
-acquiring a runner and executed no emulator steps. A free standard `macos-26`
-ARM64 retry is being prepared; native ARM64 acceptance is not claimed until a
-runner boots the image, installs the same hash and passes the cold-start checks.
-The PR remains draft.
+acquiring a runner and executed no emulator steps. Run
+[51197210564](https://github.com/ppenumatsa1/todo-mvp/actions/runs/51197210564)
+then acquired a `macos-26` ARM64 runner and passed exact-APK staging, but AVD
+creation failed with `Package path is not valid. Valid system image paths are:
+null`. It did not boot an emulator, install the APK or launch the app. This is
+a test-infrastructure failure, not an observed APK failure. Native ARM64
+system-image execution remains unverified, is explicitly not required for POC,
+and is not being troubleshot or retried. The retained workflow is manual-only;
+all ordinary application CI and candidate-security checks remain unchanged.
 
 ### Live MCP-discovered API response defect
 
@@ -260,6 +303,11 @@ authorization result.
 | A4, A8 | Completed fixture in Inbox with its completion, due/reminder, labels, priority and notes preserved | [Web completed preservation](https://github.com/user-attachments/assets/81fe4d49-998b-460f-9d77-1fb5fe2195d0) |
 | A1, A10 (partial) | Exact repaired APK's sustained anonymous Sign In UI under official ARM translation | [Android anonymous startup](https://github.com/user-attachments/assets/f99c5113-5b68-4266-a56e-ecde80fad8b8) |
 | A1, A10 (partial) | Authentic 13.0793-second HOME-to-cold-launch recording; no authenticated operations | [Android anonymous cold-launch video](https://github.com/user-attachments/assets/e6183f5f-e1b3-4566-bcce-9a761e12bf81) |
+| A1, A10 | Exact signed TaskHarbor v4 at enabled anonymous Sign In, API 35 official ARM translation, 17:40:33 CST; supplements the separate owner-reported physical-device result | [Android v4 startup](https://github.com/user-attachments/assets/2c38561f-8bc4-46eb-a9f1-7ba016246b95) |
+| A1 | Existing real delegated Inspector connection and discovered tools, reused without repeating authentication | [MCP connected tools](https://github.com/user-attachments/assets/c8f0189c-462d-458e-9e1a-2c05e42cd380) |
+| A1, A2 | Schema-valid own-project result in real Inspector/OBO; private identifiers redacted | [MCP own-project read](https://github.com/user-attachments/assets/fe06f769-97e0-427e-94de-32056a36b042) |
+| A7 | Real MCP generic foreign-owner deletion denied with HTTP 403; the capture used a synthetic placeholder owner, not Alice's private ID | [MCP explicit-owner denial](https://github.com/user-attachments/assets/a28b1194-d0be-4016-8107-cce8fad289bf) |
+| A7 | Real MCP foreign direct-ID deletion without explicit owner denied with HTTP 404; synthetic identifiers redacted | [MCP direct-ID denial](https://github.com/user-attachments/assets/b57b031e-32c8-477e-b20f-847d323c981e) |
 | A6 | Authenticated same-ID cross-client lifecycle | deferred to prototype by owner; not a current release gate |
 
 ## Summary and gaps
@@ -297,8 +345,9 @@ owns deployment, acceptance evidence and merge coordination. PR #1 remains draft
 | Bob MCP authorization and owned operations | Real Inspector/OBO calls rejected Alice-owner project/task listings and creations with 403; Alice direct-ID project/task reads and empty task updates returned 404 without explicit owner and 403 with Alice owner. Creating a task in Alice's project or moving Bob's task into it returned 404. Alice's protected rows/counts stayed unchanged. Bob's own task read/edit/complete/reopen, reminder set/clear, archive/restore visibility and reminder suppression, move to Inbox/back, project rename and selected filters passed. Bob and Charlie foreign direct-ID read/update/delete denials and Charlie foreign listing denial also passed; a stale expired Bob access token was discarded and not counted as authorization evidence. | passed for stated owned and cross-owner coverage |
 | Live MCP create / API contract | Bob's original synthetic task persisted once, but strict MCP output validation rejected omitted nullable fields; replay reproduced the error without duplication. After the ORM refresh repair, a fresh real Inspector/OBO create returned a schema-valid 14-key Task at server time 15:36:58.147339 CST. Exact same-request replay was byte-identical; list/search found one task and direct GET equalled the create result. Old malformed receipt was not reused or rewritten. | defect fixed; deployed create/replay verified |
 | Android diagnostic handoff | Embedded-Hermes fatal "Cannot find native module 'ExpoAsset'" was reproduced before UI/auth, with other required Expo modules missing from the native inventory. Reaching that original-app diagnostic required extracting its unchanged libraries inside a disposable emulator to bypass a separate translation/SoLoader issue; that diagnostic was not stock-install acceptance. The repaired release's separate unmodified stock-install results are recorded above. No phone stack trace is claimed. | original release defect identified; repaired translation launches passed |
-| Native ARM64 emulator feasibility | The first free macOS ARM runner probe waited 15m 1s and was cancelled without executing steps because hosted ARM capacity was unavailable. The exact-v4 staging job passed in run 51193923236, but its ARM64 job was likewise cancelled after 15m 1s with no runner and no emulator execution. A free standard `macos-26` ARM64 retry is being prepared. ARM translation on Windows remains a separate context. | native ARM64 execution unverified; retry pending |
-| A1 Android install/startup | Original phone installation crashed before UI, as reported by the owner. Exact signed v4 passed three stock-install fresh cold launches under official API 35 ARM translation; Chrome opens from Sign In and cancellation returns to the anonymous app. The owner reports Chrome works on the phone. Native ARM64 execution and authenticated v4 phone sign-in remain unverified. | original failed; replacement launch partially verified |
+| Native ARM64 emulator feasibility | Two separate free macOS ARM attempts each waited 15m 1s without acquiring a runner and executed no emulator steps. Run 51197210564 acquired a `macos-26` ARM64 runner and staged the exact APK, but AVD creation failed with `Package path is not valid. Valid system image paths are: null`, before boot/install/launch. ARM translation on Windows is a separate context. Owner explicitly removed native ARM64 system-image execution from POC acceptance; diagnostic is manual-only, with no retry. | infrastructure failure retained; POC exception approved |
+| A1 Android install/startup | Original phone installation crashed before UI, as reported by the owner. Exact signed v4 passed three translated cold launches; Chrome launch/cancel returned to the anonymous app. The owner subsequently reported Alice sign-in and functional use of the exact latest v4 on the phone, and explicitly accepted that verification for POC. No phone logcat or phone-side instrumented hash is claimed. | repaired v4 physical-device use accepted by owner |
+| Remaining native functional coverage, 17:40:33 | Installed v4 hash independently matches the transfer-source SHA-256. Existing API 35 ARM-translated emulator shows anonymous TaskHarbor and enabled Sign In, not an authenticated workspace. Therefore reminders, two-zone behavior and authenticated task operations were not executed in this check. | actual native functional observations still pending |
 | Application Insights capture | Existing workspace queried over 2026-12-22 16:00 UTC through query time: AppExceptions, AppEvents, AppRequests, AppTraces, AppPageViews and AppBrowserTimings together returned TotalRows=0, AndroidRows=0. Delivered mobile dependencies/startup contain no Application Insights or crash exporter. Existing telemetry did not provide the phone crash stack; zero telemetry is not evidence of healthy startup. | no crash evidence captured |
 
 Known gaps:
@@ -306,10 +355,12 @@ Known gaps:
   branch contains source, so its coverage of the candidate is unverified.
 - Real Web sign-in is observed for Alice, Bob, Charlie and Admin in isolated
   profiles. Bob's real Inspector connection and on-behalf-of API read passed.
-  Native ARM64 and authenticated phone sign-in remain unverified. The exact
-  cross-client lifecycle was explicitly deferred to the prototype and is not a
-  current release blocker; the original failure and precisely limited
-  replacement launch evidence are recorded above.
+  Exact v4 physical-phone Alice sign-in/functionality is accepted by the owner;
+  Android reminders and two-zone observations remain pending a legitimate test
+  session. Native ARM64 system-image execution is waived for POC, not passed.
+  The cross-client lifecycle and video are deferred to Prototype and are not
+  current release blockers; original failures and limited observations remain
+  visible above.
   The confirmation header and request ID are caller assertions, not proof of
   human intent.
 - The existing Application Insights configuration did not capture the native
@@ -319,3 +370,19 @@ Known gaps:
   unrestricted network if that feed becomes unavailable.
 - The mobile compatibility script modifies installed dependency files. It is
   fail-closed and scanned, but must be reevaluated when Expo or Metro change.
+
+## Delivery timings and classification
+
+| Classification | Measured observation | Interpretation |
+| --- | --- | --- |
+| Implementation wall clock | 10:04:57-13:03:10 CST, 2026-12-22: 2h 58m 13s; handoff at 13:04:42 | Includes integration and waiting; not a measured active-coding duration. |
+| Live acceptance/integration span | Resumed at 13:26 CST; remaining closeout is still in progress | Do not label the full span genuine UAT. |
+| Integration/rework | Original missing Expo native modules; real Entra/Inspector resource-URI interoperability; strict create/replay response-contract repair; current-user/Admin UX integration | Observed engineering rework, with no independently measured exclusive total. |
+| Clean signed native build | Final v4 Gradle build: 15m 50s, completed at 16:39:56 CST | Build time, not UAT or ARM-runner queue time. |
+| Waiting | Two separate ARM-host attempts each waited 15m 1s with zero emulator execution | Infrastructure waiting, not application testing; intervals are not added to overlapping work. |
+| Genuine physical-device UAT | Owner reports exact v4 Alice sign-in and functional use | Successful owner verification; start/end times and detailed feature durations were not supplied. |
+| Final POC scope decision | 17:35 CST, 2026-12-22 | Native ARM64 gate removed; A6/video deferred; remaining criteria unchanged; merge already authorized conditionally. |
+
+Exclusive active implementation, integration, UAT and total waiting durations
+were not tracked and are not invented. Screenshots reuse actual acceptance
+activities, remain outside Git, and do not replace functional results.

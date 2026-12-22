@@ -1,11 +1,11 @@
-name: Android ARM64 host feasibility
+name: Optional Android ARM64 diagnostic
 
 on:
-  push:
-    branches: [feat/phase-one-todo-mvp]
-    paths: [.github/workflows/android-arm64-feasibility.yml]
   workflow_dispatch:
 
+# Native ARM64 emulator execution is not a POC merge requirement.
+# Physical-device v4 acceptance and the infrastructure failure are recorded
+# in verification/acceptance-results.md. Retain this manual diagnostic only.
 permissions:
   contents: read
 
