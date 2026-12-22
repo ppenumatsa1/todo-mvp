@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { FormEvent } from "react";
 import { ApiClient, type Filters, type PendingOperation } from "./api";
 import { formatInstant } from "./dates";
 import { TaskForm } from "./task-form";
-import type { Project, Task, TaskInput, TaskView } from "./types";
+import type { Project, Task, TaskInput, TaskView, UserContext } from "./types";
 
 const views: { id: TaskView; label: string; icon: string }[] = [
   { id: "all", label: "All tasks", icon: "◫" },
@@ -38,7 +37,9 @@ export function Workspace({
   onSignOut: () => void;
 }) {
   const [owner, setOwner] = useState("");
-  const [ownerInput, setOwnerInput] = useState("");
+  const [userContext, setUserContext] = useState<UserContext | null>(null);
+  const [userError, setUserError] = useState("");
+  const [userRefresh, setUserRefresh] = useState(0);
   const [filters, setFilters] = useState(initialFilters);
   const [timezoneInput, setTimezoneInput] = useState(filters.timezone);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -67,6 +68,32 @@ export function Workspace({
   const bump = () => setRefresh((n) => n + 1);
   const changeFilter = (patch: Partial<Filters>) =>
     setFilters((current) => ({ ...current, ...patch }));
+
+  useEffect(() => {
+    let active = true;
+    setUserContext(null);
+    setUserError("");
+    const caller = new ApiClient(
+      apiBase,
+      getToken,
+      "",
+      `todo-web:pending:${apiBase}:${accountId}`,
+    );
+    void caller
+      .me()
+      .then((context) => {
+        if (active) setUserContext(context);
+      })
+      .catch((e: unknown) => {
+        if (active)
+          setUserError(
+            e instanceof Error ? e.message : "Could not load user access.",
+          );
+      });
+    return () => {
+      active = false;
+    };
+  }, [apiBase, getToken, accountId, userRefresh]);
 
   useEffect(() => {
     setReminders([]);
@@ -196,18 +223,16 @@ export function Workspace({
   function run(action: () => Promise<unknown>) {
     void mutate(action).catch(() => {});
   }
-  function selectOwner(event: FormEvent) {
-    event.preventDefault();
-    const value = ownerInput.trim();
+  function selectOwner(value: string) {
+    if (mutationInFlight.current || unresolved) {
+      setError("Resolve the current change before switching users.");
+      return;
+    }
     if (
-      value &&
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-        value,
-      )
+      !userContext?.is_admin ||
+      (value && !userContext.users.some((user) => user.id === value))
     ) {
-      setError(
-        "Enter a valid owner object ID (UUID), or leave it empty for your own tasks.",
-      );
+      setError("Select an available user.");
       return;
     }
     setOwner(value);
@@ -234,8 +259,8 @@ export function Workspace({
         <div className="brand">
           <span className="brand-mark">✳</span>
           <div>
-            <strong>clawpilot</strong>
-            <small>YOUR TASK SPACE</small>
+            <strong>TaskHarbor</strong>
+            <small>Your tasks. One place.</small>
           </div>
         </div>
         <div className="sidebar-label">WORKSPACE</div>
@@ -324,22 +349,42 @@ export function Workspace({
               <span> {tasks.length === 1 ? "TASK" : "TASKS"}</span>
             </div>
           </div>
-          <form className="owner-form" onSubmit={selectOwner}>
-            <label htmlFor="owner">Viewing owner</label>
-            <input
-              id="owner"
-              value={ownerInput}
-              onChange={(e) => setOwnerInput(e.target.value)}
-              placeholder="My account (default)"
-            />
-            <button type="submit" className="secondary">
-              Apply owner
-            </button>
-            <span className="hint">
-              {owner ? `Explicit owner: ${owner}` : "My account"} · Another
-              owner requires Admin.
-            </span>
-          </form>
+          {userContext?.is_admin && (
+            <div
+              className="owner-form"
+              role="group"
+              aria-label="Admin user filter"
+            >
+              <label htmlFor="owner">View user</label>
+              <select
+                id="owner"
+                value={owner}
+                disabled={pending || unresolved !== null || loading}
+                onChange={(e) => selectOwner(e.target.value)}
+              >
+                <option value="">My tasks</option>
+                {userContext.users.map((user) => (
+                  <option key={user.id} value={user.id}>
+                    {user.name}
+                  </option>
+                ))}
+              </select>
+              <span className="hint">
+                Admin view. Changes apply to the selected user.
+              </span>
+            </div>
+          )}
+          {userError && (
+            <div role="alert" className="notice error">
+              User filter unavailable: {userError}{" "}
+              <button
+                className="text-button"
+                onClick={() => setUserRefresh((n) => n + 1)}
+              >
+                Retry user access
+              </button>
+            </div>
+          )}
           {error && (
             <div role="alert" className="notice error">
               {error}{" "}
@@ -358,8 +403,12 @@ export function Workspace({
                   owner’s data. Do not start a new operation until resolved.
                 </p>
                 <span className="hint">
-                  Request {unresolved.id} · owner{" "}
-                  {unresolved.owner || "my account"}
+                  Request {unresolved.id} ·{" "}
+                  {unresolved.owner
+                    ? (userContext?.users.find(
+                        (user) => user.id === unresolved.owner,
+                      )?.name ?? "Saved workspace")
+                    : "My tasks"}
                 </span>
               </div>
               <button
@@ -375,7 +424,6 @@ export function Workspace({
                     return;
                   void mutate(() => client.retryPending())
                     .then(() => {
-                      setOwnerInput(unresolved.owner);
                       setOwner(unresolved.owner);
                       changeFilter({ project_id: "" });
                     })

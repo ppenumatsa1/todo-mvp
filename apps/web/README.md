@@ -1,4 +1,6 @@
-# Clawpilot Tasks web client
+# TaskHarbor web client
+
+TaskHarbor is the display name of the Phase One To-Do MVP. The branding does not change package identifiers, deployed URLs or Entra configuration.
 
 ## Bootstrap
 
@@ -20,6 +22,15 @@ The API base URL must use HTTPS; HTTP is accepted only for `localhost`, `127.0.0
 Docker (build context `apps/web`): `docker build -t todo-web .`. At startup the container generates public `config.js` from `PUBLIC_ENTRA_TENANT_ID`, `PUBLIC_ENTRA_CLIENT_ID`, `PUBLIC_API_BASE_URL`, `PUBLIC_API_SCOPES` (comma-separated), `PUBLIC_REDIRECT_URI`, and `PUBLIC_POST_LOGOUT_REDIRECT_URI`. Empty redirect values default to the browser origin plus `/`. The script JSON-escapes values with jq; never put secrets in these variables. For local Vite, edit `public/config.js` instead. Nginx marks config no-store. The API CORS allowlist must also permit `X-Request-ID` and `X-Confirm-Destructive`.
 
 ## Behavior and limitations
+
+Every sign-in starts in the current user's own workspace. The authenticated
+`GET /me` response controls an Admin-only **View user** picker with display
+names; ordinary users see no owner controls. The directory is configured only
+on the API, never in public `config.js` or the JavaScript bundle. Failed or
+malformed user context is shown explicitly with a retry action, not an
+ID-entry fallback. Changing users is disabled during an in-flight or uncertain
+mutation; retries retain the original actor/owner/request ID. API authorization
+remains authoritative, and account changes remount the workspace.
 
 The view timezone defaults to the device IANA zone and can be changed in Filters. Date-only values stay date-only. Date-and-time fields use the device's local timezone and become RFC 3339 instants; displayed instants use the selected view timezone. Nonexistent local times are rejected; a repeated fall-back time requires an explicit first or second occurrence. Unchanged existing instants are preserved. Select an appropriate device timezone when entering an instant.
 

@@ -1,4 +1,12 @@
-import type { Project, Task, TaskInput, TaskPatch, TaskView } from "./types";
+import type {
+  Project,
+  Task,
+  TaskInput,
+  TaskPatch,
+  TaskView,
+  UserContext,
+  UserOption,
+} from "./types";
 
 export interface Filters {
   view: TaskView;
@@ -146,6 +154,41 @@ export class ApiClient {
       operation.id,
     );
     localStorage.removeItem(this.storageKey);
+  }
+
+  async me(): Promise<UserContext> {
+    const caller = new ApiClient(this.base, this.token, "", this.storageKey);
+    const data = await caller.request<unknown>("/me");
+    const invalid = () => new Error("Invalid user access response.");
+    if (
+      typeof data !== "object" ||
+      data === null ||
+      !("is_admin" in data) ||
+      typeof data.is_admin !== "boolean" ||
+      !("users" in data) ||
+      !Array.isArray(data.users)
+    )
+      throw invalid();
+    const users: UserOption[] = [];
+    const entries: unknown[] = data.users;
+    for (const entry of entries) {
+      if (
+        typeof entry !== "object" ||
+        entry === null ||
+        !("id" in entry) ||
+        typeof entry.id !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+          entry.id,
+        ) ||
+        !("name" in entry) ||
+        typeof entry.name !== "string" ||
+        !entry.name.trim()
+      )
+        throw invalid();
+      users.push({ id: entry.id, name: entry.name });
+    }
+    if (!data.is_admin && users.length) throw invalid();
+    return { is_admin: data.is_admin, users };
   }
 
   projects = () =>

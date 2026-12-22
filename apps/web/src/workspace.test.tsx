@@ -9,6 +9,8 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Workspace } from "./workspace";
 
+const alice = "11111111-1111-1111-1111-111111111111";
+const standardContext = { is_admin: false, users: [] };
 const task = {
   id: "task-1",
   owner_id: "owner",
@@ -38,6 +40,8 @@ describe("workspace", () => {
       "fetch",
       vi.fn(async (url: URL, init: RequestInit) => {
         calls.push(`${init.method} ${url.pathname}`);
+        if (url.pathname === "/me")
+          return new Response(JSON.stringify(standardContext));
         if (init.method === "PATCH") return new Response(JSON.stringify(task));
         if (url.pathname === "/tasks" || url.pathname === "/reminders/due")
           return new Response(JSON.stringify([task]));
@@ -76,12 +80,50 @@ describe("workspace", () => {
       expect(screen.queryByText("Reminder:")).not.toBeInTheDocument(),
     );
   });
-  it("allows explicit owner and requests history without hiding incomplete entries", async () => {
+  it("defaults standard users to their own tasks without any owner controls", async () => {
     const urls: URL[] = [];
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: URL) => {
         urls.push(url);
+        return new Response(
+          JSON.stringify(url.pathname === "/me" ? standardContext : []),
+        );
+      }),
+    );
+    render(
+      <Workspace
+        apiBase="https://example.test"
+        getToken={async () => "token"}
+        username="Test"
+        onSignOut={() => {}}
+      />,
+    );
+    await waitFor(() =>
+      expect(urls.some((url) => url.pathname === "/me")).toBe(true),
+    );
+    expect(
+      screen.queryByRole("group", { name: "Admin user filter" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Viewing owner")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Apply owner" }),
+    ).not.toBeInTheDocument();
+    expect(urls.every((url) => !url.searchParams.has("owner_id"))).toBe(true);
+  });
+  it("lets Admin choose names and return to self while preserving history entries", async () => {
+    const urls: URL[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: URL) => {
+        urls.push(url);
+        if (url.pathname === "/me")
+          return new Response(
+            JSON.stringify({
+              is_admin: true,
+              users: [{ id: alice, name: "Alice" }],
+            }),
+          );
         return new Response(
           JSON.stringify(url.pathname === "/tasks" ? [task] : []),
         );
@@ -95,10 +137,21 @@ describe("workspace", () => {
         onSignOut={() => {}}
       />,
     );
-    fireEvent.change(screen.getByLabelText("Viewing owner"), {
-      target: { value: "11111111-1111-1111-1111-111111111111" },
+    const userFilter = await screen.findByRole("combobox", {
+      name: "View user",
     });
-    fireEvent.click(screen.getByRole("button", { name: "Apply owner" }));
+    await waitFor(() => expect(userFilter).toBeEnabled());
+    expect(userFilter).toHaveValue("");
+    expect(
+      urls
+        .filter((url) => url.pathname === "/tasks")
+        .every((url) => !url.searchParams.has("owner_id")),
+    ).toBe(true);
+    expect(screen.getByRole("option", { name: "Alice" })).toBeInTheDocument();
+    expect(screen.queryByText(alice)).not.toBeInTheDocument();
+    fireEvent.change(userFilter, {
+      target: { value: alice },
+    });
     fireEvent.click(screen.getByRole("button", { name: /History/ }));
     await waitFor(() =>
       expect(
@@ -106,14 +159,66 @@ describe("workspace", () => {
           (url) =>
             url.pathname === "/tasks" &&
             url.searchParams.get("view") === "history" &&
-            url.searchParams.get("owner_id") ===
-              "11111111-1111-1111-1111-111111111111",
+            url.searchParams.get("owner_id") === alice,
         ),
       ).toBe(true),
     );
     expect(
       await screen.findByRole("checkbox", { name: "Complete Pay attention" }),
     ).not.toBeChecked();
+    await waitFor(() => expect(userFilter).toBeEnabled());
+    const beforeReset = urls.length;
+    fireEvent.change(userFilter, { target: { value: "" } });
+    await waitFor(() =>
+      expect(
+        urls
+          .slice(beforeReset)
+          .some(
+            (url) =>
+              url.pathname === "/tasks" && !url.searchParams.has("owner_id"),
+          ),
+      ).toBe(true),
+    );
+  });
+  it("keeps owner controls hidden on profile failure and retries explicitly", async () => {
+    let profileRequests = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: URL) => {
+        if (url.pathname === "/me") {
+          profileRequests++;
+          return profileRequests === 1
+            ? new Response(
+                JSON.stringify({ detail: "User access unavailable" }),
+                { status: 503 },
+              )
+            : new Response(JSON.stringify(standardContext));
+        }
+        return new Response("[]");
+      }),
+    );
+    render(
+      <Workspace
+        apiBase="https://example.test"
+        getToken={async () => "token"}
+        username="Test"
+        onSignOut={() => {}}
+      />,
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "User access unavailable",
+    );
+    expect(
+      screen.queryByRole("group", { name: "Admin user filter" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry user access" }));
+    await waitFor(() => expect(profileRequests).toBe(2));
+    await waitFor(() =>
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
+    );
+    expect(
+      screen.queryByRole("group", { name: "Admin user filter" }),
+    ).not.toBeInTheDocument();
   });
   it("shows incomplete archived tasks in history but never shows their reminders", async () => {
     const archivedTask = { ...task, project_id: "archived-project" };
@@ -131,7 +236,11 @@ describe("workspace", () => {
         async (url: URL) =>
           new Response(
             JSON.stringify(
-              url.pathname === "/projects" ? [project] : [archivedTask],
+              url.pathname === "/me"
+                ? standardContext
+                : url.pathname === "/projects"
+                  ? [project]
+                  : [archivedTask],
             ),
           ),
       ),
@@ -153,7 +262,15 @@ describe("workspace", () => {
   it("does not delete without a local confirmation", async () => {
     const fetchMock = vi.fn(
       async (url: URL, _init?: RequestInit) =>
-        new Response(JSON.stringify(url.pathname === "/tasks" ? [task] : [])),
+        new Response(
+          JSON.stringify(
+            url.pathname === "/me"
+              ? standardContext
+              : url.pathname === "/tasks"
+                ? [task]
+                : [],
+          ),
+        ),
     );
     vi.stubGlobal("fetch", fetchMock);
     vi.spyOn(window, "confirm").mockReturnValue(false);

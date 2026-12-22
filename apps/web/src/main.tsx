@@ -77,7 +77,7 @@ function App() {
       <main className="auth-page">
         <div className="auth-card">
           <span className="brand-mark">✳</span>
-          <p className="eyebrow">CLAWPILOT TASKS</p>
+          <p className="eyebrow">TASKHARBOR</p>
           <h1>Make space for what matters.</h1>
           <p>A calmer place for your tasks, projects, and plans.</p>
           <button

@@ -17,6 +17,49 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 describe("API contract", () => {
+  it("reads validated caller access without carrying a selected owner", async () => {
+    const context = {
+      is_admin: true,
+      users: [{ id: "11111111-1111-1111-1111-111111111111", name: "Alice" }],
+    };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify(context)));
+    vi.stubGlobal("fetch", fetchMock);
+    const api = new ApiClient(
+      "https://example.test",
+      async () => "token",
+      "selected-owner",
+    );
+    await expect(api.me()).resolves.toEqual(context);
+    expect(fetchMock.mock.calls[0][0].toString()).toBe(
+      "https://example.test/me",
+    );
+  });
+  it.each([
+    null,
+    { is_admin: "true", users: [] },
+    { is_admin: true, users: [{ id: "not-an-id", name: "Alice" }] },
+    {
+      is_admin: true,
+      users: [{ id: "11111111-1111-1111-1111-111111111111", name: "" }],
+    },
+    {
+      is_admin: false,
+      users: [{ id: "11111111-1111-1111-1111-111111111111", name: "Alice" }],
+    },
+  ])(
+    "rejects malformed or privacy-inconsistent user access: %j",
+    async (context) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue(new Response(JSON.stringify(context))),
+      );
+      await expect(
+        new ApiClient("https://example.test", async () => "token", "").me(),
+      ).rejects.toThrow("Invalid user access response.");
+    },
+  );
   it("sends bearer token, explicit owner, and all filters without discarding false", async () => {
     const fetchMock = vi
       .fn()
