@@ -1,7 +1,7 @@
 # Acceptance matrix and results
 
 ## Run context
-- Profile: POC. Original application/release source: `0869680b539708e466f7b21463be318a7bd2dcbd`. Its server, web, infrastructure, script and contract files are identical to baseline deployed revision `e545c15fd23d0c2d4363a603bcf47e2e0c9a7fd1`; documentation/CI follow-ups through `b3b7a7a8fcbfbceaacfb66a18583049dc68d686d` did not change those runtime files. Web and MCP retain that baseline; the API task-create repair is deployed from `a9b26f07b1d9022b5068ff9288b3493d70caa8f2`, as recorded below. Android replacement source is the isolated repair revision `ee86cb2cfd357299c66d3a691be6b422d3ea7065`, with separate verification below. Private configuration remains outside Git.
+- Profile: POC. Original application/release source: `0869680b539708e466f7b21463be318a7bd2dcbd`. Its server, web, infrastructure, script and contract files are identical to baseline deployed revision `e545c15fd23d0c2d4363a603bcf47e2e0c9a7fd1`; later documentation/CI changes did not change those original runtime files. The task-create repair is deployed from `a9b26f0`; the role-aware API `/me` context is deployed from `36456c6`; TaskHarbor Web is deployed from `ddbeb7d`. Android v4 source and exact-artifact evidence are recorded below. Private configuration remains outside Git.
 - Environment: synthetic data; deployed configuration and private evidence kept outside Git.
 - Operator: authorized project owner; builder and verifier independence not claimed.
 - Implementation kickoff: 2026-12-22 10:04:57 CST (coordinator); implementation
@@ -32,16 +32,16 @@
 ## Requirement and case matrix
 | Case | Expected result | Result | Observation / evidence |
 | --- | --- | --- | --- |
-| A1 | Real delegated sign-in and token denial. | partial; original Android startup failed | Alice, Bob, Charlie and Admin signed in through separate Edge profiles. Bob also completed Inspector Direct OAuth, MCP validation, real OBO and an API-backed own-project read. Missing/invalid bearer denials passed for API and MCP. The original APK crashed before sign-in; repaired v2 reaches anonymous Sign In under official ARM translation, not yet on a native ARM64 system image or the owner's phone. |
+| A1 | Real delegated sign-in and token denial. | partial; original Android startup failed | Alice, Bob, Charlie and Admin signed in through separate Edge profiles. Bob completed real Inspector OAuth/OBO and an API-backed own-project read. Missing/invalid bearer denials passed for API and MCP. Exact signed v4 reaches the anonymous TaskHarbor sign-in screen in three API 35 ARM-translation cold launches. A fresh anonymous Sign In tap opened Chrome; cancellation returned to the app. No v4 credentials, MFA, callback, authenticated phone session, or native ARM64 launch is claimed. |
 | A2 | Project/task data and date views. | passed for Web coverage | Alice created two projects and five synthetic tasks with notes, priorities, labels and date-only/undated deadlines. Today returned the two due-today tasks plus the overdue task; Upcoming returned tomorrow's task. Text, priority, label, date and project filters passed after awaiting loaded results. Reload preserved the data; a separate timed Inbox fixture also passed. Renamed the travel project to Brazil Vacation 2027; all four remaining travel tasks displayed the new name and the moved Personal task stayed unchanged. |
 | A3 | Web and native foreground reminders and task move. | partial; native blocked | Actual Web popup first observed 19.478 seconds after its two-minute target, within the predeclared 20-second tolerance. Move to the second project retained one task and five total records. No repeated popup during the 18-second observation after dismissal. Native reminder cannot run until startup is fixed. |
-| A4 | Edit/complete/reopen/delete and reminder suppression. | partial | Edited the expendable timed Inbox fixture, completed it, found it through History/search/completed filtering, and reopened it. Notes, labels, priority and due time persisted. Deleted only that fixture after its native browser confirmation; it disappeared and active task count fell from seven to six. A completed Alice-owned fixture's reminder remained suppressed past its deadline plus polling tolerance. Deleted-task reminder suppression remains pending. |
+| A4 | Edit/complete/reopen/delete and reminder suppression. | partial; Web lifecycle passed | Edited, completed, found, reopened and deleted only expendable Inbox fixtures; metadata persisted. Completed-task reminder suppression passed. Deleted-reminder suppression was observed with a same-time positive control: the control popup appeared within the declared tolerance, while no popup for the deleted task appeared through 53 seconds after its deadline. There was one explicit 10.3-second observation gap; no reminder-check error appeared. |
 | A5 | Archive/unarchive/delete with all metadata preserved. | passed for stated Web coverage | Archiving the travel project hid its four active tasks from All tasks and preserved them with metadata in History. Restoring it returned those four tasks unchanged. Admin deleted the separate expendable project; its active and completed tasks both became Inbox items with notes, labels, priority, due/reminder and completion metadata preserved, independently refetched by Alice. |
-| A6 | MCP create to native edit to web completion and MCP read. | pending native authenticated execution | Bob's real Inspector/OBO API read now passes. The same-ID MCP-create/native-edit/Web-complete/MCP-read journey has not run. No responsive Web substitution for native editing. |
-| A7 | Cross-user access denial. | partial | Bob and Charlie each created/read their own synthetic project/task. Selecting Alice as explicit owner in Web returned "Admin role required" with zero tasks/projects exposed; resetting owner restored each actor's own data. Bob's real Inspector/OBO calls also rejected Alice-owner listing/creation, direct-ID project/task reads, empty task updates and cross-owner project association/move. Alice's protected rows/counts were unchanged. Charlie direct-ID/tool coverage and safe expendable-fixture delete denials remain pending. |
-| A8 | Explicit Admin cross-user management. | partial | Admin explicitly selected Alice, read existing records, created an expendable project/two tasks, completed one and edited the other. Admin then deleted that project; Alice independently refetched both preserved tasks now in Inbox, including unchanged completion metadata. Admin individual task deletion remains pending. |
+| A6 | MCP create to native edit to web completion and MCP read. | deferred to prototype by owner | The end-to-end cross-client lifecycle was not run and is not a current release-acceptance blocker. Track it for the prototype; the anonymous Android launch video does not prove A6. |
+| A7 | Cross-user access denial. | passed for tested service and Web cases | Bob and Charlie saw only their own scope by default; foreign selection in Web was denied. Real MCP calls rejected foreign listing and direct-ID read/update/delete attempts: no-owner requests returned 404 and explicit foreign-owner requests returned 403 where applicable. Alice's protected rows/counts remained unchanged. |
+| A8 | Explicit Admin cross-user management. | passed for tested project and individual operations | Admin selected Alice, read existing records, created an expendable project/two tasks, completed one and edited the other. Deleting the project preserved both tasks and their metadata in Inbox. Separate individual deletion of an expendable Alice task returned success and subsequent GET returned 404; original protected Alice records were unchanged. |
 | A9 | Two IANA zones and actual foreground popup. | partial; Web passed | Deterministic timed fixture changes from Chicago Upcoming to Los Angeles Today, with the expected two-hour display difference. Date-only deadline stays unchanged. Same reminder displays 13:39 Chicago / 11:39 Los Angeles; actual Chicago popup is recorded under A3. Native coverage is pending startup repair. |
-| A10 | Restart, persistence, observability and candidate CI/provenance. | partial | Web reload and post-mutation refetch preserved the synthetic records. Deployed API health and authenticated MCP/OBO/API access passed. API repair revision `todo-mvp-api--0000001` is Healthy, active and serves 100% latest-revision traffic, with all saved non-image controls unchanged. The ten existing application/security checks passed on its source `a9b26f0`. The exact repaired APK survived three stock-install cold launches under ARM translation, each for at least 72 seconds. Native ARM64/phone proof, final acceptance and deployed application telemetry remain pending. |
+| A10 | Restart, persistence, observability and candidate CI/provenance. | partial | API revisions `0000001` (create-contract repair) and `0000002` (role-aware `/me`) are Healthy; the latter preserves existing identity, auth, network, resource, scale and environment controls apart from the image and private display-name setting. TaskHarbor Web revision `0000001` is latest/ready and serves the expected build. The exact signed v4 APK cold-started three times under official API 35 ARM translation, each surviving at least 72 seconds with the same foreground process and enabled Sign In. Native ARM64 execution is queued in hosted CI; actual authenticated phone acceptance and application crash telemetry remain unverified. |
 
 ## Verification coverage
 Functional, security, telemetry, structural and deployment results must be
@@ -168,6 +168,48 @@ It establishes neither success nor failure of software emulation on an ARM host.
 Anonymous launch screenshots/video supplement the functional proof, not A6's
 authenticated cross-client lifecycle.
 
+### Final TaskHarbor v4 and role-aware rollout
+
+The final exact signed v4 APK is `13,082,202` bytes, SHA-256
+`68EAD06BC6490E48320E3E16F13E0270971F7A53FC31684FB8D896FBC3184CD0`,
+package `com.todomvp.mobile`, versionCode 4, ARM64-only, target SDK 35, and
+signed with the existing approved certificate. It was built from clean
+committed source `2201d726f4b374bada827a09b3f61b6456ebd7bb`; the immutable
+APK is retained outside Git. Three fresh-install cold starts on the official
+Android 15/API 35 x86_64 image with ARM translation each rendered the anonymous
+TaskHarbor sign-in UI and retained the same foreground process for at least 72
+seconds. This is translated ARM execution, not a native ARM64 image or
+authenticated phone acceptance.
+
+An unedited 12.9206-second, 540x1110 emulator recording shows HOME, cold launch,
+and sustained anonymous sign-in UI. The owner-free sign-in tap opened Chrome;
+cancel/back returned to the app with Sign In enabled. This verifies browser
+launch and cancellation only, not credentials, MFA, callback, or the cause of
+the earlier Brave return failure. Six fresh/sustained cold-launch screenshots,
+logcat, crash buffer and machine-readable proof are retained with the APK
+outside the repository; the video and screenshot links will be added to the
+existing evidence table after the complete reviewable media set is prepared.
+
+The role-aware API source `36456c6` is deployed as healthy revision
+`todo-mvp-api--0000002`; its image changed alongside the private display-name
+configuration only. Identity, authentication, network, registry, resources,
+scaling and existing application environment were verified unchanged. TaskHarbor
+Web source `ddbeb7d` is deployed as healthy/latest-ready revision
+`todo-mvp-web--0000001`. In the live Alice Web profile, the current-user view
+shows her tasks and no owner-switch control. In the live Admin profile, the
+named-user control is present and defaults to “My tasks”; the option list was
+not inspected because active Edge input interrupted the read. The API and
+client tests cover server-supplied friendly names and reject object-ID fallback.
+
+The exact APK was independently downloaded from its hidden draft staging asset
+and verified by size/hash before native testing. Run
+[51193923236](https://github.com/ppenumatsa1/todo-mvp/actions/runs/51193923236)
+verified the staged APK, but its ARM64 job was cancelled after 15m 1s without
+acquiring a runner and executed no emulator steps. A free standard `macos-26`
+ARM64 retry is being prepared; native ARM64 acceptance is not claimed until a
+runner boots the image, installs the same hash and passes the cold-start checks.
+The PR remains draft.
+
 ### Live MCP-discovered API response defect
 
 Bob's real MCP `create_task` exposed an API contract violation: the task was
@@ -218,13 +260,13 @@ authorization result.
 | A4, A8 | Completed fixture in Inbox with its completion, due/reminder, labels, priority and notes preserved | [Web completed preservation](https://github.com/user-attachments/assets/81fe4d49-998b-460f-9d77-1fb5fe2195d0) |
 | A1, A10 (partial) | Exact repaired APK's sustained anonymous Sign In UI under official ARM translation | [Android anonymous startup](https://github.com/user-attachments/assets/f99c5113-5b68-4266-a56e-ecde80fad8b8) |
 | A1, A10 (partial) | Authentic 13.0793-second HOME-to-cold-launch recording; no authenticated operations | [Android anonymous cold-launch video](https://github.com/user-attachments/assets/e6183f5f-e1b3-4566-bcce-9a761e12bf81) |
-| A6 | Authenticated same-ID cross-client lifecycle | pending; the anonymous launch video above does not satisfy A6 |
+| A6 | Authenticated same-ID cross-client lifecycle | deferred to prototype by owner; not a current release gate |
 
 ## Summary and gaps
-The stated Web coverage for A2 and A5 is complete. The other live Web and service
-subchecks below passed; remaining client/actor combinations and unexercised
-operations are explicitly pending. Coordinator owns real deployment,
-device/actor testing, evidence and final merge coordination. PR #1 remains draft.
+The stated Web coverage for A2 and A5 is complete. The cross-client A6 journey is
+deferred to prototype by the owner; it is not a current release-acceptance gate.
+Other remaining device/actor checks and evidence are listed below. Coordinator
+owns deployment, acceptance evidence and merge coordination. PR #1 remains draft.
 
 ### Observed live evidence, 2026-12-22 (CST)
 
@@ -243,18 +285,20 @@ device/actor testing, evidence and final merge coordination. PR #1 remains draft
 | A9 Web reminder display | The already-delivered reminder displayed 13:39 in Chicago and 11:39 in Los Angeles. The real popup and its tolerance are recorded above; no native result is inferred. | passed |
 | A4 Web edit/complete/reopen, 13:53 | On the expendable timed Inbox fixture, edited title/notes/priority/labels, completed it, observed it leave the active list, found it in completed History/search with completion timestamp, then reopened it. High priority, edited notes/labels and original timed due value remained; completion metadata disappeared from the reopened row. Six active Alice tasks remained. Deletion and reminder suppression were not part of this checkpoint. | passed for stated operations |
 | A7 Bob Web owner boundary | Empty Bob workspace was inspected first. Created/read one owned project/task. A foreign-owner selection was rejected with "Admin role required" and zero tasks/projects shown. Returning to own owner context restored Bob's one project/task without errors. Fresh Alice refetch still showed her two projects and six tasks, with no Bob fixture. This is not a direct-ID mutation or Charlie/MCP test. | passed for stated UI coverage |
-| A1 / A7 Charlie Web owner boundary | Claimed the already-authenticated Charlie tab without changing identity. Created/read one owned project/task. Foreign-owner selection was rejected with "Admin role required" and zero tasks/projects shown; returning to own scope restored Charlie's records. | passed for stated UI coverage |
-| A1 / A8 Admin explicit-owner operations | Verified actual signed-in Admin and successful selection of Alice's explicit owner scope. Admin read existing data, created one expendable project and two tasks, completed one and edited the other's title, notes, labels and priority. Alice's own authenticated refetch saw the new project, active task/edit and completed task in History. Seven active tasks plus one completed task were then present for Alice. | passed for read/create/update/complete coverage only |
+| A1 / A7 Charlie Web owner boundary | Claimed the already-authenticated Charlie tab without changing identity. Created/read one owned project/task. Foreign-owner selection was rejected with "Admin role required" and zero tasks/projects shown; returning to own scope restored Charlie's records. Direct-ID foreign get/update/delete and foreign listing denials also passed in Inspector; the protected Alice dataset remained unchanged. | passed for stated UI and tool coverage |
+| A1 / A8 Admin explicit-owner operations | Verified signed-in Admin and explicit Alice scope. Admin read existing data, created an expendable project/two tasks, completed one, edited the other, and deleted the expendable project; Alice independently refetched both Inbox tasks with completion and metadata preserved. A separate expendable Alice task deletion returned success and subsequent GET returned 404. Original protected Alice records were unchanged. | passed for stated project and individual operations |
+| TaskHarbor role-aware owner context, 16:49-17:01 | API `/me` role-aware build deployed healthy as `todo-mvp-api--0000002`; the only observed config differences were the candidate image and private display-name mapping. Web source `ddbeb7d` deployed healthy/latest-ready as `todo-mvp-web--0000001`, and the public document returned HTTP 200 with the TaskHarbor title. Refreshed Alice session showed her own tasks with no owner control; Admin session showed the named-user selector defaulted to “My tasks.” Active Edge input interrupted inspection of the Admin option list, so individual displayed names were not independently asserted in this session. API/client tests validate named choices and reject ID fallback. | deployed; Alice default and Admin default observed |
 | A4 completed reminder suppression | Alice's tab was activated and the completed fixture observed in History at 14:02:57.848 CST, before its 14:04:28 CST reminder. At 14:04:17.659 there was no matching notice; a continuous wait for a matching notice timed out through target plus 20 seconds. At 14:05:58.411 the completed row remained visible, matching notice count was zero and no reminder-error status was present. A timeout here is the expected negative observation, not an application crash. | passed for completed-task suppression |
+| A4 deleted reminder suppression, 16:12-16:19 | Admin deleted only the expendable Alice acceptance task at 16:12:38.743 CST; API GET returned 404 and the row was absent in the database. The positive-control reminder appeared at 16:18:25.539, target +10.5 seconds and inside the 20-second tolerance. No popup for the deleted task appeared through target +53 seconds; no reminder-check error appeared. Polling was observed in two intervals with one explicit 10.3-second gap, so this is bracketed UI evidence, not continuous monitoring. | passed for the observed deletion-suppression interval |
 | A2 / A4 Web checkpoint, 14:36 | Renamed the existing travel project through the browser's real rename prompt. All four associated task rows and navigation changed to the new project name; the moved Personal task stayed unchanged. Cancelled an unsaved reminder-input automation attempt without persisting it, then confirmed deletion of only the expendable boundary fixture. The row disappeared and six active Alice tasks remained. No deleted-reminder suppression result is inferred from this unscheduled deletion. | passed for rename and individual deletion |
 | A5 Web archive/restore | Archived Brazil Vacation 2027 through its real confirmation. All tasks fell from six to the two unrelated active records; History showed all four archived travel tasks and the already-completed Admin fixture with metadata retained. Restoring the project returned the same four travel tasks; Personal and the other active fixture stayed unchanged. [Actual archived History screenshot](https://github.com/user-attachments/assets/c19d7f3e-fa6a-437e-9596-7d943f6e50fe). | passed for archive/restore |
 | A5 / A8 Admin project deletion and Alice refetch | In explicit Alice owner scope, Admin confirmed deletion of only Admin acceptance expendable. Project count fell from three to two. Alice independently refetched six active tasks: the edited active fixture now belonged to Inbox with notes/labels/priority/due/reminder intact. Alice History independently showed the completed fixture now in Inbox with its original notes/labels/high priority/date/reminder/completion time. Both other projects and all travel/Personal records remained intact. | passed for project deletion and metadata preservation |
 | Inspector/OBO, approximately 14:50-14:51 | The unchanged Inspector 0.17.2 Direct OAuth flow for Bob succeeded after adding the exact protected-resource HTTPS URL as a second identifier URI on the same existing MCP app. The original api:// URI, scopes, roles, grants, redirects, audience and v2 setting were preserved; no policy exception, new app, secret or domain was added. OAuth reported success, the session connected, 19 tools were listed, and list_projects returned Bob's one expected synthetic project through real MCP validation/OBO/API delegated access. No browser token extraction or facade/shim was used in this accepted flow. | passed for delegated connection and own-project read |
-| Bob MCP authorization and owned operations | Real Inspector/OBO calls rejected Alice-owner project/task listings and creations with 403; Alice direct-ID project/task reads and empty task updates returned 404 without explicit owner and 403 with Alice owner. Creating a task in Alice's project or moving Bob's task into it returned 404. Alice's two projects/seven tasks and protected-row digest were unchanged. Bob's own task read/edit/complete/reopen, reminder set/clear, archive/restore visibility and reminder suppression, move to Inbox/back, project rename and selected filters passed. Reported interval estimates are not treated as measured durations. Foreign-fixture delete and Charlie tool coverage remain pending. | passed for stated Bob coverage |
+| Bob MCP authorization and owned operations | Real Inspector/OBO calls rejected Alice-owner project/task listings and creations with 403; Alice direct-ID project/task reads and empty task updates returned 404 without explicit owner and 403 with Alice owner. Creating a task in Alice's project or moving Bob's task into it returned 404. Alice's protected rows/counts stayed unchanged. Bob's own task read/edit/complete/reopen, reminder set/clear, archive/restore visibility and reminder suppression, move to Inbox/back, project rename and selected filters passed. Bob and Charlie foreign direct-ID read/update/delete denials and Charlie foreign listing denial also passed; a stale expired Bob access token was discarded and not counted as authorization evidence. | passed for stated owned and cross-owner coverage |
 | Live MCP create / API contract | Bob's original synthetic task persisted once, but strict MCP output validation rejected omitted nullable fields; replay reproduced the error without duplication. After the ORM refresh repair, a fresh real Inspector/OBO create returned a schema-valid 14-key Task at server time 15:36:58.147339 CST. Exact same-request replay was byte-identical; list/search found one task and direct GET equalled the create result. Old malformed receipt was not reused or rewritten. | defect fixed; deployed create/replay verified |
 | Android diagnostic handoff | Embedded-Hermes fatal "Cannot find native module 'ExpoAsset'" was reproduced before UI/auth, with other required Expo modules missing from the native inventory. Reaching that original-app diagnostic required extracting its unchanged libraries inside a disposable emulator to bypass a separate translation/SoLoader issue; that diagnostic was not stock-install acceptance. The repaired release's separate unmodified stock-install results are recorded above. No phone stack trace is claimed. | original release defect identified; repaired translation launches passed |
-| Native ARM64 emulator feasibility | Official emulator 37.3.10 with an official ARM64 image rejects launch on this Intel x86_64 Windows host, including with acceleration disabled: "Avd's CPU Architecture 'arm64' is not supported by the QEMU2 emulator on x86_64 host. System image must match the host architecture." Stock ARM-translation installation is a separate context and cannot satisfy or be relabeled as native ARM64 system-image verification. Clean replacement build and correctly labeled stock-install proof continue independently. | native ARM64 execution unavailable on this host |
-| A1 Android install/startup | Original phone installation succeeded then immediately crashed, as reported by the owner. The clean, same-key v2 replacement passed exact-artifact stock installation and three sustained cold launches to anonymous Sign In under official API 35 ARM translation. Native ARM64 system-image and actual managed-phone sign-in remain unverified. | original failed; replacement partially verified |
+| Native ARM64 emulator feasibility | The first free macOS ARM runner probe waited 15m 1s and was cancelled without executing steps because hosted ARM capacity was unavailable. The exact-v4 staging job passed in run 51193923236, but its ARM64 job was likewise cancelled after 15m 1s with no runner and no emulator execution. A free standard `macos-26` ARM64 retry is being prepared. ARM translation on Windows remains a separate context. | native ARM64 execution unverified; retry pending |
+| A1 Android install/startup | Original phone installation crashed before UI, as reported by the owner. Exact signed v4 passed three stock-install fresh cold launches under official API 35 ARM translation; Chrome opens from Sign In and cancellation returns to the anonymous app. The owner reports Chrome works on the phone. Native ARM64 execution and authenticated v4 phone sign-in remain unverified. | original failed; replacement launch partially verified |
 | Application Insights capture | Existing workspace queried over 2026-12-22 16:00 UTC through query time: AppExceptions, AppEvents, AppRequests, AppTraces, AppPageViews and AppBrowserTimings together returned TotalRows=0, AndroidRows=0. Delivered mobile dependencies/startup contain no Application Insights or crash exporter. Existing telemetry did not provide the phone crash stack; zero telemetry is not evidence of healthy startup. | no crash evidence captured |
 
 Known gaps:
@@ -262,9 +306,10 @@ Known gaps:
   branch contains source, so its coverage of the candidate is unverified.
 - Real Web sign-in is observed for Alice, Bob, Charlie and Admin in isolated
   profiles. Bob's real Inspector connection and on-behalf-of API read passed.
-  Native ARM64/phone sign-in and the exact cross-client lifecycle remain
-  unverified; the original failure and precisely limited replacement launch
-  evidence are recorded above.
+  Native ARM64 and authenticated phone sign-in remain unverified. The exact
+  cross-client lifecycle was explicitly deferred to the prototype and is not a
+  current release blocker; the original failure and precisely limited
+  replacement launch evidence are recorded above.
   The confirmation header and request ID are caller assertions, not proof of
   human intent.
 - The existing Application Insights configuration did not capture the native

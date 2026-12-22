@@ -50,7 +50,7 @@ jobs:
   official-arm64-emulator:
     name: ARM64 exact-APK launch on official emulator
     needs: stage-exact-apk
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 25
     permissions:
       contents: read
