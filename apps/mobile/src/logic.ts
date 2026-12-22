@@ -8,8 +8,7 @@ export function validTenantId(value: string): boolean {
 
 const signInBrowsers = ["com.android.chrome", "com.microsoft.emmx"];
 
-// Some third-party default browsers (for example Brave) do not hand the
-// custom-scheme redirect back to the app after MFA, leaving the login page stuck.
+// Unverified mitigation for a reported post-MFA return issue with default Brave.
 export function preferredSignInBrowser(
   installed: readonly string[],
 ): string | undefined {

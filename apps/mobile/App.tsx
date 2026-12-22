@@ -229,6 +229,10 @@ export default function App() {
             await WebBrowser.getCustomTabsSupportingBrowsersAsync();
           browserPackage = preferredSignInBrowser(browsers.browserPackages);
         } catch {
+          Alert.alert(
+            "Sign-in browser",
+            "Could not check available sign-in browsers. Using your default browser.",
+          );
           browserPackage = undefined;
         }
       }
@@ -444,7 +448,7 @@ export default function App() {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.container}
         >
-          <Text style={styles.heading}>Todo MVP</Text>
+          <Text style={styles.heading}>TaskHarbor</Text>
           {!!error && (
             <Text accessibilityRole="alert" style={styles.error}>
               {error}

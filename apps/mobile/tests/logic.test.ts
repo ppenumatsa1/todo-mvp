@@ -18,7 +18,7 @@ test("date-only validation does not shift dates or admit impossible days", () =>
   assert.equal(validDateOnly("2025-1-01"), false);
 });
 
-test("sign-in prefers Chrome or Edge over an unsupported default browser", () => {
+test("sign-in prefers Chrome or Edge when available, otherwise keeps the default", () => {
   assert.equal(
     preferredSignInBrowser(["com.brave.browser", "com.android.chrome"]),
     "com.android.chrome",
