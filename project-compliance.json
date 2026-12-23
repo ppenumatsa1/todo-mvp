@@ -1,0 +1,35 @@
+{
+  "schema_version": "0.2.0",
+  "project": {"id": "todo-mvp", "name": "To-Do MVP", "repository": "ppenumatsa1/todo-mvp", "source_revision": "candidate-unverified"},
+  "maturity_profile": "poc",
+  "stack": ["Python 3.12", "Node 22", "React", "Expo", "FastAPI", "PostgreSQL"],
+  "agent_context": "not applicable: MCP forwards tools without AI or agent runtime",
+  "applicability": {"ai_or_agent": false, "deployment": true, "protected_boundaries": true},
+  "applicable_standards": ["architecture", "code-quality", "security-identity", "observability", "testing-evaluations", "delivery-operations", "documentation"],
+  "selected_templates": [
+    {"id": "project-readme", "reference": "factory/docs/templates/project-readme.md", "artifact": "README.md", "required_sections": ["Overview", "Quickstart", "Architecture and documentation", "Verification and delivery"], "check_ids": ["quality", "telemetry"]},
+    {"id": "business-specification", "reference": "factory/docs/templates/business-specification.md", "artifact": "docs/business-specification.md", "required_sections": ["Context and scope", "Core acceptance", "Essential denial and recovery cases"], "check_ids": ["acceptance"]},
+    {"id": "technical-design", "reference": "factory/docs/templates/technical-design.md", "artifact": "docs/technical-design.md", "required_sections": ["Scope and choices", "Stack and dependency versions", "Architecture and interfaces", "Component and trust-boundary diagram", "4+1 architecture views", "User journey", "Technical and data flow", "Canonical end-to-end identity flow (when identity applies)", "Verification design", "Risks, observability, and recovery"], "check_ids": ["architecture", "security"]},
+    {"id": "operations-runbook", "reference": "factory/docs/templates/operations-runbook.md", "artifact": "docs/operations-runbook.md", "required_sections": ["Scope and authorization", "Deploy", "Smoke and verify", "Rollback and recovery", "Troubleshooting and escalation", "Operations ownership"], "check_ids": ["delivery"]},
+    {"id": "decision-history", "reference": "factory/docs/templates/decision-history.md", "artifact": "docs/decision-history.md", "required_sections": ["Decision records", "Change history"], "check_ids": ["documentation"]},
+    {"id": "acceptance-results", "reference": "factory/docs/templates/acceptance-results.md", "artifact": "verification/acceptance-results.md", "required_sections": ["Run context", "Requirement and case matrix", "Summary and gaps"], "check_ids": ["acceptance"]}
+  ],
+  "required_checks": [
+    {"id": "architecture", "standard_id": "architecture", "gate": "G1", "procedure": "Review architecture and boundary evidence for the candidate."},
+    {"id": "quality", "standard_id": "code-quality", "gate": "G1", "procedure": "Run component formatting, lint, type, build and test commands."},
+    {"id": "security", "standard_id": "security-identity", "gate": "G2", "procedure": "Run required scans and protected-boundary cases."},
+    {"id": "telemetry", "standard_id": "observability", "gate": "G4", "procedure": "Inspect sanitized deployed signals."},
+    {"id": "acceptance", "standard_id": "testing-evaluations", "gate": "G5", "procedure": "Observe A1-A10 against authoritative state."},
+    {"id": "delivery", "standard_id": "delivery-operations", "gate": "G3", "procedure": "Verify candidate CI, deploy, provenance and operations."},
+    {"id": "documentation", "standard_id": "documentation", "gate": "G6", "procedure": "Review six template roles and structural check."}
+  ],
+  "evidence_references": [
+    {"check_id": "architecture", "reference": "verification/acceptance-results.md"},
+    {"check_id": "quality", "reference": "verification/acceptance-results.md"},
+    {"check_id": "security", "reference": "verification/acceptance-results.md"},
+    {"check_id": "telemetry", "reference": "verification/acceptance-results.md"},
+    {"check_id": "acceptance", "reference": "verification/acceptance-results.md"},
+    {"check_id": "delivery", "reference": "verification/acceptance-results.md"},
+    {"check_id": "documentation", "reference": "verification/acceptance-results.md"}
+  ]
+}

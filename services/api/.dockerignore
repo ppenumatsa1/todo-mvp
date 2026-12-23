@@ -1,0 +1,4 @@
+*
+!requirements-pinned.txt
+!app/
+!app/*.py
