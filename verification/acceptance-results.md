@@ -1,5 +1,35 @@
 # Acceptance matrix and results
 
+## Final POC disposition: approved merge with backlog
+
+At 18:24 CST on 2026-12-22, the owner explicitly instructed that PR #1 be
+merged and all remaining work be kept in the backlog. This supersedes the
+earlier conditional hold below. POC delivery is accepted with documented
+exceptions; incomplete observations are **deferred, not passed**.
+
+The consolidated follow-up is
+[issue #2: Prototype backlog](https://github.com/ppenumatsa1/todo-mvp/issues/2).
+It tracks authenticated Android task/reminder/time-zone observations, actual
+Admin named-owner selection, remaining authenticated screenshots, A6 and its
+cross-client video, application/mobile telemetry, the separately reviewed
+Software Factory efficiency proposal and dependency-adaptation maintenance.
+No deferred functional case, new sign-in, video or emulator run is a POC
+merge requirement. Previously passed cases and existing media are retained.
+
+All ten ordinary application/security checks passed on evidence revision
+`5de90c940f881b2401c56f0eb4744a04e6bb2841`:
+[CI](https://github.com/ppenumatsa1/todo-mvp/actions/runs/51201285206) and
+[Candidate security](https://github.com/ppenumatsa1/todo-mvp/actions/runs/51201284983).
+The final documentation-only update receives the same applicable hosted checks;
+no CI/security workflow, runtime source or security threshold is changed.
+Existing CodeQL default setup is to be configured and verified on merged
+`main` as the already-authorized post-merge activity, not a new acceptance gate.
+The PR's merge metadata records the actual delivery timestamp and merge commit.
+`agent-blueprints` remains untouched.
+
+The historical observations and incomplete cases below remain explicit so
+that POC scope acceptance is not mistaken for full functional verification.
+
 ## POC closeout scope, approved 2026-12-22
 
 The owner explicitly approved the following POC boundary at 17:35 CST:
@@ -19,8 +49,9 @@ The owner explicitly approved the following POC boundary at 17:35 CST:
   Configure and verify the existing CodeQL default setup on `main` afterward.
   No PR assessment or `agent-blueprints` changes are authorized.
 
-**Current closeout state: pending the remaining functional observations, not
-pending merge permission.** The owner reported signing in as Alice and
+**Historical 17:35 closeout state: pending the remaining functional observations,
+not pending merge permission; superseded by the final disposition above.**
+The owner reported signing in as Alice and
 functional use of the exact signed TaskHarbor v4 APK on the physical phone.
 That is accepted owner-reported device verification, not instrumented phone
 logcat or proof of every reminder/time-zone scenario.
@@ -53,11 +84,12 @@ phone Developer Options, USB debugging or compliance changes.
   a Semgrep pip dependency incompatibility).
 - Live acceptance resumed at the owner's request on 2026-12-22 at 13:26 CST.
   Order: Web sign-in and Alice workflow; Android sign-in/reminders; Inspector
-  OAuth/OBO and the   same-ID cross-client journey; Bob/Charlie isolation and
+  OAuth/OBO and the same-ID cross-client journey; Bob/Charlie isolation and
   explicit Admin operations; archive/project deletion; persistence and final
   checks. Reuse existing synthetic records after inspection rather than
-  recreating or deleting them blindly. Live acceptance is not complete.
-- Evidence links: [draft PR #1](https://github.com/ppenumatsa1/todo-mvp/pull/1),
+  recreating or deleting them blindly. Full functional acceptance is not
+  complete; the owner accepted POC merge with the remaining work in issue #2.
+- Evidence links: [PR #1](https://github.com/ppenumatsa1/todo-mvp/pull/1),
   [final implementation CI](https://github.com/ppenumatsa1/todo-mvp/actions/runs/51143528880),
   [candidate security](https://github.com/ppenumatsa1/todo-mvp/actions/runs/51143529005),
   and [device installation instructions](../docs/operations-runbook.md#android-release-apk-for-device-acceptance).
@@ -313,8 +345,9 @@ authorization result.
 ## Summary and gaps
 The stated Web coverage for A2 and A5 is complete. The cross-client A6 journey is
 deferred to prototype by the owner; it is not a current release-acceptance gate.
-Other remaining device/actor checks and evidence are listed below. Coordinator
-owns deployment, acceptance evidence and merge coordination. PR #1 remains draft.
+Other remaining device/actor checks and evidence are listed below and tracked
+in issue #2, not required before POC merge under the final owner instruction.
+Coordinator owns deployment, acceptance evidence and merge coordination.
 
 ### Observed live evidence, 2026-12-22 (CST)
 
@@ -376,12 +409,13 @@ Known gaps:
 | Classification | Measured observation | Interpretation |
 | --- | --- | --- |
 | Implementation wall clock | 10:04:57-13:03:10 CST, 2026-12-22: 2h 58m 13s; handoff at 13:04:42 | Includes integration and waiting; not a measured active-coding duration. |
-| Live acceptance/integration span | Resumed at 13:26 CST; remaining closeout is still in progress | Do not label the full span genuine UAT. |
+| Live acceptance/integration span | Resumed at 13:26 CST; owner approved closing the POC with backlog at 18:24 CST | This 4h 58m span includes rework, waiting and coordination, not measured active work or genuine UAT. |
 | Integration/rework | Original missing Expo native modules; real Entra/Inspector resource-URI interoperability; strict create/replay response-contract repair; current-user/Admin UX integration | Observed engineering rework, with no independently measured exclusive total. |
 | Clean signed native build | Final v4 Gradle build: 15m 50s, completed at 16:39:56 CST | Build time, not UAT or ARM-runner queue time. |
 | Waiting | Two separate ARM-host attempts each waited 15m 1s with zero emulator execution | Infrastructure waiting, not application testing; intervals are not added to overlapping work. |
 | Genuine physical-device UAT | Owner reports exact v4 Alice sign-in and functional use | Successful owner verification; start/end times and detailed feature durations were not supplied. |
 | Final POC scope decision | 17:35 CST, 2026-12-22 | Native ARM64 gate removed; A6/video deferred; remaining criteria unchanged; merge already authorized conditionally. |
+| Final backlog/merge instruction | 18:24 CST, 2026-12-22 | All remaining observations moved to issue #2; merge explicitly authorized without another confirmation. Actual merge time is recorded by PR #1 metadata. |
 
 Exclusive active implementation, integration, UAT and total waiting durations
 were not tracked and are not invented. Screenshots reuse actual acceptance
